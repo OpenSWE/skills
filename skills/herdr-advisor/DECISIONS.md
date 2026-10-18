@@ -508,3 +508,14 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Outcome:** applied
 **Ref:** `watchdog.py`, `SKILL.md`, `HARNESS-CLIS.md`, `harness/launch-test.sh`, `README.md`
 **Supersedes:** Q66 — the plugin route is back, and its paths now resolve
+
+## Q68 — herdr-advisor/user-only-wait — gate-resolution
+
+**Question:** A worker asks the user for a physical step (turn on Remote Login, add a key) and ends its turn. Claude Code then puts its guess at the user's reply in the box as a prompt suggestion: `done, remote login on and key added`. Step 2 had the advisor accept any suggestion not to spend money, destroy data or stop it, and the user-only paragraph said to "send whatever else is unblocked". What does the advisor do?
+**Options considered:** accept the suggestion as usual / type something else over it, such as other unblocked work / send nothing and wait for the user
+**Chosen:** Send nothing. A new step 2 in *Decide*, ahead of the suggestion step: when the worker waits on a fact or act the user alone has, the advisor sends no acceptance, answer, other task or probe, leaves the box untouched, and waits for the worker's next turn. Source 1 reads a dim suggestion for this case too. The user-only paragraph drops "send whatever else is unblocked". Later steps renumber (3–7), and their cross-references follow.
+**Decided-by:** human (Frank: "the advisor shouldn't lead and should do nothing to make the worker wait")
+**Justification:** Accepting the suggestion tells the worker a step happened that did not, and the worker then builds on a false fact. Other work typed over the box moves the worker past the step, so the user's real "done" lands in the middle of a turn about something else. Waiting costs nothing: the loop's `wait --until working` already returns when the user acts on the worker.
+**Outcome:** applied
+**Ref:** herdr-advisor/ADVISOR.md (the user-only paragraph, Decide steps 2–7, Next-task sources 1, Ending)
+**Supersedes:** the ADVISOR.md clause "send whatever else is unblocked" (no earlier entry records it)
