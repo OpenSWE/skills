@@ -162,8 +162,8 @@ Your side:
   your suggestion or as its own text, runs the recipe under *Stop the advisor*.
 - **Flag irreversible steps** (publishing a version, transferring or deleting a
   remote resource, sending a message, force-pushing over shared history,
-  destroying untracked data, spending money), so the advisor decides them
-  knowingly.
+  destroying untracked data, spending money). The advisor declines them unless
+  the goal or the user's own words call for that step.
 - **Read the advisor pane before ending a turn.** A dead advisor is replaced
   on the spot; the tells and the recipe are under *A dead advisor overrides
   the choice*.

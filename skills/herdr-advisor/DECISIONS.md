@@ -529,3 +529,14 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** A blanket "yes" to a plan approves its design, not every reservation the worker wrote into it. Read as user rules, those reservations narrow the decide boundary, which the existing paragraph says the handoff cannot do, and the pair stalls on a question the advisor exists to answer.
 **Outcome:** applied
 **Ref:** herdr-advisor/ADVISOR.md (Decide, second paragraph)
+
+## Q70 — herdr-advisor/irreversible-decline — gate-resolution
+
+**Question:** *Decide* declined only spending money and destroying data the goal never named, and had the advisor decide publishing, transferring, sending and force-pushing. Should the advisor also decline work whose result cannot be undone?
+**Options considered:** keep the two narrow declines / decline irreversible work too
+**Chosen:** Decline irreversible work too. The two declines are now work whose basis the goal never gave, and work whose result cannot be undone (spending money, destroying data, publishing a release, transferring or deleting a remote resource, sending a message, force-pushing over shared history), unless the goal or the user's own words call for that step. A handoff constraint still cannot narrow the boundary, but it now covers only reversible steps the worker framed as outward-facing or risky. SKILL.md's "flag irreversible steps" now tells the worker the advisor declines them.
+**Decided-by:** human (Frank edited the Decide paragraph on 2026-11-04 and chose to make the rest of the manual agree)
+**Justification:** An irreversible step is the one place an advisor's wrong guess cannot be repaired, so it goes back to the user. The "unless the goal or the user's own words call for that step" exception was added past Frank's wording, so a goal such as "publish 1.1.0" still runs without a stall.
+**Outcome:** applied
+**Ref:** herdr-advisor/ADVISOR.md (Decide, first two paragraphs; Next-task source 1), herdr-advisor/SKILL.md (Flag irreversible steps)
+**Supersedes:** Q45's clause "`go` on irreversible steps"; Q52's clause that a constraint reserving a step because it is irreversible is decided anyway
