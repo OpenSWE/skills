@@ -519,3 +519,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Outcome:** applied
 **Ref:** herdr-advisor/ADVISOR.md (the user-only paragraph, Decide steps 2–7, Next-task sources 1, Ending)
 **Supersedes:** the ADVISOR.md clause "send whatever else is unblocked" (no earlier entry records it)
+
+## Q69 — herdr-advisor/worker-written-rule — gate-resolution
+
+**Question:** In a grilling session the worker promised "if either test fails, I come back to you before I work around it" and wrote it into PLAN.md. The user answered the numbered questions ("Q17 yes …") but never stated that rule. A test failed, and the worker asked the user for a workaround choice (coding-agent Q945). The advisor read the PLAN.md line as the user's rule, sent nothing, and polled `wait --until working` for the user. Does a rule the worker wrote into an approved plan bind the advisor?
+**Options considered:** yes, a plan the user approved carries the user's authority / no, it stays the worker's framing unless it quotes the user's own words
+**Chosen:** No. *Decide* adds one sentence after "Only what the handoff reports the user actually said binds you": a rule the worker wrote into the plan, spec or journal stays its framing, even after the user approved the plan as a whole; it binds the advisor only when it quotes the user's own words.
+**Decided-by:** human (Frank chose to tighten ADVISOR.md after the gitea-ha advisor stalled on Q945, 2026-11-04)
+**Justification:** A blanket "yes" to a plan approves its design, not every reservation the worker wrote into it. Read as user rules, those reservations narrow the decide boundary, which the existing paragraph says the handoff cannot do, and the pair stalls on a question the advisor exists to answer.
+**Outcome:** applied
+**Ref:** herdr-advisor/ADVISOR.md (Decide, second paragraph)
