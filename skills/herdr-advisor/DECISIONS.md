@@ -540,3 +540,14 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Outcome:** applied
 **Ref:** herdr-advisor/ADVISOR.md (Decide, first two paragraphs; Next-task source 1), herdr-advisor/SKILL.md (Flag irreversible steps)
 **Supersedes:** Q45's clause "`go` on irreversible steps"; Q52's clause that a constraint reserving a step because it is irreversible is decided anyway
+
+## Q71 — herdr-advisor/codex-mcp-splice — gate-resolution
+
+**Question:** The Codex row's MCP-off flags were built into a `$MCP` variable with a note to splice it as `${=MCP}`. A worker on zsh wrote `$MCP` on its fourth launch, so Codex got one argument `-c mcp_servers.node_repl.enabled=false -c mcp_servers.computer-use.enabled=false …` and aborted with `invalid type: string "false -c …", expected a boolean in mcp_servers.node_repl.enabled` (2026-11-06T00:58Z). How should the flags reach the `agent start` line?
+**Options considered:** keep the variable and the `${=MCP}` note / splice an unquoted `$(…)` inline, no variable / a Codex-side single switch
+**Chosen:** Splice an unquoted `$(…)` inline. The snippet is now the command substitution itself, to be placed after `-m <model-id>`; the `tr '\n' ' '` went with the variable. The note explains why a variable is out.
+**Decided-by:** agent
+**Justification:** An unquoted command substitution splits on IFS in bash and zsh alike (zsh `SH_WORD_SPLIT` governs only parameter expansion), so the one shell-specific step a worker can forget is gone. The same worker had used `${=MCP}` correctly three times before dropping the `=`; a note a model must remember is weaker than a snippet with nothing to remember. A Codex-side switch does not exist: Q33 found `-c mcp_servers='{}'` merges rather than replaces, and `codex-cli 0.166.0` still has no flag that drops every server.
+**Outcome:** applied
+**Ref:** herdr-advisor/HARNESS-CLIS.md (Codex MCP servers)
+**Supersedes:** the `${=MCP}` paragraph of HARNESS-CLIS.md

@@ -59,16 +59,17 @@ medium, `low` → `glm-5-3-flash` high. Pick the mode whose model is the row you
 chose.
 
 **Codex MCP servers.** Name only the servers this host declares; naming one it
-does not aborts config loading with `invalid transport`:
+does not aborts config loading with `invalid transport`. Put this command
+substitution, unquoted, after `-m <model-id>` on the `agent start` line:
 
 ```bash
-grep -oE '^\[mcp_servers\.[A-Za-z0-9_-]+\]$' ~/.codex/config.toml \
-  | sed 's/\[mcp_servers\.//; s/\]//; s/^/-c mcp_servers./; s/$/.enabled=false/' | tr '\n' ' '
+$(grep -oE '^\[mcp_servers\.[A-Za-z0-9_-]+\]$' ~/.codex/config.toml \
+  | sed 's/\[mcp_servers\.//; s/\]//; s/^/-c mcp_servers./; s/$/.enabled=false/')
 ```
 
-Splice the result in unquoted: in zsh a `$MCP` variable is one word, and Codex
-then fails with `expected a boolean in mcp_servers.<name>.enabled`; use
-`${=MCP}`.
+An unquoted `$(…)` splits into words in bash and zsh alike. Do not park the
+flags in a variable first: in zsh `$MCP` is one word, and Codex then fails
+with `expected a boolean in mcp_servers.<name>.enabled`.
 
 **Codex environment.** A `shell_environment_policy` with `inherit = "core"`
 in `~/.codex/config.toml` hands the advisor's shell no `HERDR_*` variables,
