@@ -603,3 +603,14 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** Continuous numbering rests on the worker's memory, which a compaction resets, and it puts a second `Q<n>` series beside the project journal's own, a clash this file's header already warns about. Words need no memory and no coordination: the state is the only place a number outlived its ping, so the fix belongs there. Not verified on a live pair.
 **Outcome:** applied
 **Ref:** herdr-advisor/ADVISOR.md (State), `.claude-plugin/plugin.json` 1.1.3
+
+## Q77 — herdr-advisor/cap-in-memory — tradeoff
+
+**Question:** The watchdog's cap of eight re-prompts an hour was counted by reading the log file back (`consecutive_blocks`), and `log` swallows a failed write. With the log unwritable the count stayed 0, so the cap never fired and an advisor that kept ending early was re-prompted without end. Frank asked to fix it. Where does the count live?
+**Options considered:** keep the log as the count and add an in-memory fallback / exit and notify when the log cannot be written / count in the watchdog's own memory and keep the log as a record only
+**Chosen:** Count in memory. `main` keeps the times of its own re-prompts, drops those older than the window, and caps on their number; `consecutive_blocks` is deleted. The log is still written on every action, for a reader and for `harness/launch-test.sh`, but nothing reads it back.
+**Decided-by:** agent (Frank asked for the fix and left the way open)
+**Justification:** The file was the count because Q45's gate was a Stop hook, a fresh process on every turn end with nowhere else to remember. Q47 made the watchdog one long-lived process per pane, so the file had become a detour. Memory removes the failure and 18 lines; a fallback would have kept two counts to reconcile, and exiting on a failed write would turn a full disk into an unwatched advisor. One behavior changes: a watchdog started again in the same pane begins at 0, where the log carried the old blocks over. Each pane gets one watchdog for its life, so that case needs a hand-started second one. The self-test's cap scenario was rewritten, since it seeded the log: it now retunes the cap to 1 and serves two turn ends, and asserts the release, the window, and the release with a file in place of the log folder. That last case fails on the old watchdog with two re-prompts and no release.
+**Outcome:** applied
+**Ref:** herdr-advisor/watchdog.py (`main`), herdr-advisor/watchdog_selftest.py (scenario 6, the fake's `.next3`), `.claude-plugin/plugin.json` 1.1.4
+**Supersedes:** Q45 — only its log-derived count ("self-capped at 8 consecutive blocks inside one hour", read from the log); the cap and the window stand.

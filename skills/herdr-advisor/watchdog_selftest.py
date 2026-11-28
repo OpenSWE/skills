@@ -18,9 +18,10 @@ FAKE = HOME / "herdr"
 FAKE.write_text(f"""#!/bin/sh
 echo "$*" >> {CALLS}
 case "$1 $2" in
-  "agent get") cat {STATE}   # .next: state after this get; .next2: the one after that
+  "agent get") cat {STATE}   # .next: state after this get; .next2, .next3: the ones after that
     [ -f {STATE}.next ] && mv {STATE}.next {STATE}
-    [ -f {STATE}.next2 ] && mv {STATE}.next2 {STATE}.next ;;
+    [ -f {STATE}.next2 ] && mv {STATE}.next2 {STATE}.next
+    [ -f {STATE}.next3 ] && mv {STATE}.next3 {STATE}.next2 ;;
   "agent wait") sleep 0.2 ;;   # the real one blocks; here every wait returns at once
 esac
 """)
@@ -28,7 +29,7 @@ FAKE.chmod(0o755)
 ENV = dict(os.environ, HOME=str(HOME), PATH=f"{HOME}:{os.environ['PATH']}")
 
 
-def run(name, status, turn, grace=0, seconds=3):
+def run(name, status, turn, grace=0, seconds=3, cap=8, window=3600):
     """Run the watchdog against one fixed state for a few seconds; return its
     calls (excluding get/wait), its log actions, and whether it exited."""
     STATE.write_text(json.dumps({"result": {"agent": {"name": name, "agent_status": status, "turn": turn}}}))
@@ -36,7 +37,7 @@ def run(name, status, turn, grace=0, seconds=3):
     src = WD.read_text()
     marker = "MAX_BLOCKS, WINDOW_S, GRACE_S, START_S = 8, 3600, 10, 300"   # retuned by text: a rename must fail here, not run at production timings
     assert marker in src, f"constants line not found in {WD}"
-    script = src.replace(marker, f"MAX_BLOCKS, WINDOW_S, GRACE_S, START_S = 8, 3600, {grace}, 2")
+    script = src.replace(marker, f"MAX_BLOCKS, WINDOW_S, GRACE_S, START_S = {cap}, {window}, {grace}, 2")
     (HOME / "wd.py").write_text(script)
     p = subprocess.Popen([sys.executable, str(HOME / "wd.py"), "t:p1"], env=ENV,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -90,24 +91,32 @@ assert actions() == ["blocked"], actions()
 calls, exited = run("pair-advisor", "blocked", 2)
 assert not exited and not [c for c in calls if c.startswith("agent prompt")], calls
 
-# 6. Cap: eight recent blocks for this pane release the ninth with a
-#    notification; blocks older than the window or on another pane do not.
-def seed(pane, n, age=0):
-    with LOG.open("a") as fh:
-        fh.writelines(json.dumps({"unix": time.time() - age, "pane": pane, "action": "blocked", "blocks": i}) + "\n"
-                      for i in range(n))
+# 6. Cap: the count lives in the watchdog's memory. With the cap retuned to 1,
+#    turn 1 is re-prompted and turn 2 is released with a notification; a window
+#    of 0 forgets turn 1's block, so turn 2 is re-prompted too; and the cap
+#    still fires when no log can be written.
+def two_turns():
+    """Gets: registration and pass 1's two → idle 1; every later one → idle 2."""
+    for suffix in (".next", ".next2"):
+        (STATE.parent / f"state{suffix}").write_text(advisor_state("idle", 1))
+    (STATE.parent / "state.next3").write_text(advisor_state("idle", 2))
 
-LOG.write_text(""); seed("t:p1", 8)
-calls, exited = run("pair-advisor", "idle", 5)
-assert exited and any(c.startswith("notification show") for c in calls) and actions()[-1] == "allowed-cap", (calls, actions())
+def prompts(calls):
+    return [c for c in calls if c.startswith("agent prompt")]
 
-LOG.write_text(""); seed("t:p1", 8, age=4000)
-calls, exited = run("pair-advisor", "idle", 6)
-assert not exited and any(c.startswith("agent prompt") for c in calls), calls
+LOG.write_text(""); two_turns()
+calls, exited = run("pair-advisor", "idle", 1, cap=1)
+assert exited and len(prompts(calls)) == 1 and any(c.startswith("notification show") for c in calls), calls
+assert actions() == ["blocked", "allowed-cap"], actions()
 
-LOG.write_text(""); seed("t:p2", 8)
-calls, exited = run("pair-advisor", "idle", 7)
-assert not exited and any(c.startswith("agent prompt") for c in calls), calls
+LOG.write_text(""); two_turns()
+calls, exited = run("pair-advisor", "idle", 1, cap=1, window=0)
+assert not exited and len(prompts(calls)) == 2, calls
+
+LOG.unlink(); LOG.parent.rmdir(); LOG.parent.write_text(""); two_turns()   # a file where the log folder goes: every write fails
+calls, exited = run("pair-advisor", "idle", 1, cap=1)
+assert exited and len(prompts(calls)) == 1 and any(c.startswith("notification show") for c in calls), calls
+LOG.parent.unlink(); LOG.parent.mkdir()
 
 # 7. Grace: a turn that moves on during the grace period is not re-prompted.
 #    Gets: registration → idle 8, pass → idle 8, after grace and ever after →

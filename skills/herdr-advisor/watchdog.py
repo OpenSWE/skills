@@ -53,26 +53,6 @@ def log(pane, action, blocks=0):
         pass
 
 
-def consecutive_blocks(pane):
-    """Blocks this pane has taken inside the window since it last did anything else."""
-    try:
-        lines = LOG.read_text().splitlines()[-400:]
-    except OSError:
-        return 0
-    cutoff, n = time.time() - WINDOW_S, 0
-    for line in reversed(lines):
-        try:
-            r = json.loads(line)
-        except ValueError:
-            continue
-        if r.get("pane") != pane:
-            continue
-        if r.get("action") != "blocked" or float(r.get("unix", 0)) < cutoff:
-            break
-        n += 1
-    return n
-
-
 def main(pane):
     def advisor(name):
         """Exit once the pane no longer holds an advisor's name: the end signal."""
@@ -93,6 +73,7 @@ def main(pane):
         return
 
     last = 0   # turn counts completed turns; 0 until the handoff's turn ends
+    blocks = []   # times of this process's re-prompts: the cap counts these, so it holds when the log cannot be written
     while True:
         herdr("agent", "wait", pane, "--until", "working", "--until", "blocked", "--timeout", "60000")
         herdr("agent", "wait", pane, "--timeout", "60000")
@@ -109,12 +90,14 @@ def main(pane):
         if turn2 != turn or status2 == "working":
             continue
         last = turn
-        n = consecutive_blocks(pane)
+        blocks = [t for t in blocks if t > time.time() - WINDOW_S]
+        n = len(blocks)
         if n >= MAX_BLOCKS:
             log(pane, "allowed-cap", n)
             herdr("notification", "show", "Herdr advisor released",
                   "--body", f"{name} ended early {n}x in an hour; its worker is now unwatched.")
             return
+        blocks.append(time.time())
         log(pane, "blocked", n + 1)
         herdr("agent", "prompt", pane, REASON)
 
