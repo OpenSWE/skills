@@ -135,13 +135,17 @@ herdr agent prompt "$advisor" "<handoff>"
 
 > Read <skill-dir>/ADVISOR.md and follow it. You are the
 > read-only leaf advisor for worker <worker-name-or-pane-id>: hand every change
-> to the worker, and never create or consult another advisor. The spec is
-> <path-or-issue>. So far: <where the work stands>. Constraints: <constraints>.
-> <Your first question, if you have one.>
+> to the worker, and never create or consult another advisor. Goal: <one line>.
+> The user's own words: <verbatim quotes, or none>. Spec: <path-or-issue, or
+> none>. Decisions made: <one line each>. Done: <finished work>. Open todos:
+> <numbered>. <Your first question, if you have one.>
 
-Name the spec by path or issue rather than retelling it; with no spec, state
-the goal. After a grill there is no spec: the goal is one line naming what the
-user confirmed you would do, never the plan restated.
+This summary of your session is the advisor's first state. The advisor
+replies to it only when it carries a question. Quote the user verbatim: a rule you
+wrote into a plan is your framing, and the advisor reads it as such. Name the
+spec by path or issue rather than retelling it. After a grill there is no
+spec: the goal is one line naming what the user confirmed you would do, and
+each grilled decision is one line under *Decisions made*.
 
 ## Work with the loop
 
@@ -152,12 +156,16 @@ Your side:
 - **End your turn; never prompt or wait on the advisor.** A consult is a
   turn-ending question. Consult before asking the user for anything, and
   consider it before choosing an approach, after repeated failures, and before
-  declaring the task done. Give the question, evidence, constraints and your
-  proposed approach; the answer arrives as your next prompt. Ask in that text,
-  never with `AskUserQuestion` or another dialog, which the advisor cannot
-  answer.
+  declaring the task done. Number each question and give it the evidence and
+  your pick with a one-line reason; where a pick rests on the user's own
+  words, quote them. The answer arrives as your next prompt, one line per
+  question (`Q1: <answer>`). Where it differs from your pick, the advisor's
+  answer stands: verify it, then act on it. Ask in that text, never with
+  `AskUserQuestion` or another dialog, which the advisor cannot answer.
 - **Say plainly what remains**: tasks, a question, a fact or act only the user
-  can supply, or "nothing left". The advisor asks `what's next` once to
+  can supply, or "nothing left". Name each todo you finished or dropped: the
+  advisor keeps your open todos in its state and sends back any still open.
+  The advisor asks `what's next` once to
   confirm, then ends the pair through you: a `stop the advisor` prompt, from
   your suggestion or as its own text, runs the recipe under *Stop the advisor*.
 - **Flag irreversible steps** (publishing a version, transferring or deleting a
@@ -168,7 +176,10 @@ Your side:
   on the spot; the tells and the recipe are under *A dead advisor overrides
   the choice*.
 - **Journal the advisor's answers.** Where the project keeps a `DECISIONS.md`,
-  record each call the advisor made for the user with `Decided-by: advisor`.
+  record each call the advisor made for the user with `Decided-by: advisor`;
+  where it overrode your pick, list your pick under *Options considered*. An
+  answer bound by the user's quoted words is `Decided-by: user`, with the
+  quote.
   Never read an empty advisor pane as "the user": an accepted prompt suggestion
   leaves no text there, and Claude Code logs every prompt as `human` whoever
   sent it. `herdr agent get <your-pane-id>` settles it positively —

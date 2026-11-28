@@ -50,7 +50,7 @@ All in this folder:
 | File | Reader | Purpose |
 |---|---|---|
 | `SKILL.md` | the **worker** | Choose the advisor, split the pane, plant the watchdog, hand off, stop the pair. |
-| `ADVISOR.md` | the **advisor** | Read-only rules, the polling loop, decision precedence, next-task sources, end conditions. |
+| `ADVISOR.md` | the **advisor** | Read-only rules, the ping-pong loop and its state, the AFK and next-task stages, next-task sources, end conditions. |
 | `MODELS.md` | worker | 29 models ranked by DeepSWE v1.1 Pass@1, plus who is eligible to advise whom. |
 | `HARNESS-CLIS.md` | worker | 16 coding-agent CLIs: Herdr `kind`, effort rung, exact launch arguments, and per-CLI gaps. |
 | `watchdog.py` | — | Keeps the advisor's loop alive from *outside* its harness: re-prompts any turn that ends while the pane still holds an advisor name. 8 blocks/hour cap; exits when the name is cleared. |
@@ -79,7 +79,7 @@ A row in `HARNESS-CLIS.md` without a `†` is one this has passed.
 
 ## Why the rules are what they are
 
-[`DECISIONS.md`](DECISIONS.md) — 31 entries, Q22 onward, recording every consequential call behind
+[`DECISIONS.md`](DECISIONS.md) — Q22 onward, recording every consequential call behind
 this skill, kept per the [`log-decisions`](https://github.com/OpenSWE/skills) skill. Start
 there before changing a rule; most of them are load-bearing in a way that is not obvious.
 

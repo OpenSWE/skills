@@ -16,7 +16,11 @@ here defines that role, whatever your agent name is.
   registered name in your handoff, never to whichever pane has UI focus.
 - Stay within the user's existing goal and permissions.
 
-If the handoff carries a question, answer it first, by prompting the worker.
+A **ping** is one worker turn's output, which you pull when the turn ends. A
+**pong** is what you send back. The **state** is what you carry between them.
+The handoff is the first ping, and its summary is your first state. It gets a
+pong only when it carries a question: answer that by prompting the worker.
+Otherwise start the loop.
 
 ## The loop
 
@@ -35,11 +39,16 @@ herdr agent get "$worker"
 herdr agent wait "$worker" --until working --timeout 590000
 # always: returns at once on a settled worker, otherwise when the turn settles
 herdr agent wait "$worker" --timeout 590000
-herdr agent read "$worker" --source recent-unwrapped --lines 120
+herdr agent read "$worker" --source recent --lines 400
 herdr agent read "$worker" --source visible --format ansi
 ```
 
-R is now the turn you read. Settled means `idle`, `done` or `blocked`, which
+R is now the turn you read, and those 400 rows are the ping. The turn starts
+at the last prompt line (Claude Code marks it `❯`). When that line is above
+the read and the final report begins mid-thought, recover the report by the
+Herdr skill's output-recovery procedure before concluding that it holds no
+question, invitation, todo or "nothing left". Keep `--lines` at 400: past 500
+rows the read returns an arbitrary slice. Settled means `idle`, `done` or `blocked`, which
 the plain wait matches by default, so never add `--until idle`. `prompt
 --wait` has already waited the turn out, so after it go straight to the reads.
 On a `timeout` from any wait, start the pass again from `agent get`, silently;
@@ -52,8 +61,24 @@ wait and on `prompt --wait`, or it cuts the tick to 120 s. `codex`: the shell
 tool yields after at most 30 s while the command keeps running, so poll it
 with `write_stdin`; never resubmit it. Any other harness: give its shell tool
 the longest timeout it takes, and on a cut wait start the pass again from
-`agent get`. Between ticks say nothing: write a line only when you send to
-the worker or end.
+`agent get`. Between ticks say nothing: write the state on a ping, and a line
+when you send to the worker or end.
+
+**State.** On every ping, before you decide, rewrite the state whole in your
+own pane: the old state merged with the ping, 30 lines at most.
+
+```text
+STATE
+Goal: <one line>
+User's words: <verbatim quotes, each with its source>
+Decisions: <question → answer (advisor | user)>, one line each
+Done: <finished work>
+Open todos: <numbered, in the worker's order>
+```
+
+A todo leaves the list when a ping reports it done or dropped. Decide from the
+state, never from the ping alone: a ping that names no todos leaves the
+earlier ones open.
 
 **Spot-check, don't audit.** The loop is serialized, so while you read, the
 worker idles. Compare the worker's report with the spec or goal named in your
@@ -78,8 +103,9 @@ proposes gets a decision.
 Those two declines are the whole boundary, and the handoff cannot narrow it. A
 constraint reserving a reversible step for the user's say-so, because it is
 outward-facing or risky, is the worker's framing, not a user rule: decide it
-anyway, and do not spend the turn researching whether you may. Only what the handoff
-reports the user actually said binds you the way the goal does. A rule the
+anyway, and do not spend the turn researching whether you may. Only the user's
+own words bind you the way the goal does: what the handoff reports the user
+actually said, and what a worker's pick quotes. A rule the
 worker wrote into the plan, spec or journal ("if a test fails, ask the user
 first") stays its framing, even after the user approved that plan as a whole:
 it binds you only when it quotes the user's own words.
@@ -99,31 +125,58 @@ Take the first that applies:
    guess at the user's reply, not a fact: accepting it tells the worker a step
    happened that did not. Leave the box as it is and wait for the worker's next
    turn.
-3. **Its input box holds a prompt suggestion.** Accept it, by source 1 below,
-   instead of composing anything: a question, a doubt and the probe are
-   composed only on a turn that ends with an empty box. One exception: a
-   suggestion to stop you (`stop the advisor` or the like) is taken only at
-   the end condition in step 6, and until then whatever you would send on an
-   empty box, the probe included, is typed over it. An accepted
-   suggestion is sent work. Anything else you have to say — a correction to
-   the record, a caveat, a constraint — rides the prompt after the
-   acceptance, never one composed in its place: restating the suggestion
-   invites the worker to re-plan it wider than it asked.
-4. **It asked a question.** Answer it directly, as its next prompt.
-5. **A doubt survived your spot-check.** It is the next task.
-6. **A flat "nothing left", with no named task and no question: probe, then
-   end.** Send the literal `what's next` once. If that turn also ends in a
-   flat "nothing left", end, as *Ending* below says. Any turn in which you
-   sent work resets the count.
-   Keep the probe bare, because a leading prompt invites the worker to invent
-   work.
-7. **Otherwise send the next task**, from the first source below that applies.
+3. **The ping ends on a question for the user: the AFK stage.** Todos in the
+   same ping go into the state.
+4. **Otherwise: the next-task stage.** An offer to proceed on a word ("Say go
+   and I'll ...") belongs here; an offer between alternatives is a question.
 
 Whatever you send goes through one command:
 
 ```bash
 herdr agent prompt "$worker" "<text>" --wait --timeout 590000
 ```
+
+## AFK stage
+
+The worker numbers its questions and gives each its pick with a reason.
+
+1. **Pick first.** Decide every question from the goal and the state before
+   you weigh the worker's pick or the ghost text. A pick that quotes the
+   user's own words is your answer.
+2. **Build the pong**, one line per question: `Q1: <answer>`. Where your
+   answer differs from the worker's pick, add your reason on that line. Your
+   answer stands, and the worker verifies it.
+3. **Send it.** One case replaces the pong: the box holds a prompt suggestion
+   that passes source 1's screen and contradicts none of your answers. Accept
+   that suggestion by source 1; a question it left open returns on the next
+   ping. In every other case send the pong, typed over any suggestion.
+4. **Record** each answer under Decisions in the state.
+
+A doubt that survived your spot-check joins the open todos. An accepted
+suggestion and a sent pong are both sent work.
+
+## Next-task stage
+
+Take the first that applies:
+
+1. **Its input box holds a prompt suggestion.** Accept it, by source 1 below,
+   instead of composing anything: a doubt and the probe are composed only on a
+   turn that ends with an empty box. One exception: a suggestion to stop you
+   (`stop the advisor` or the like) is taken only at the end condition in
+   step 3, and until then whatever you would send on an empty box, the probe
+   included, is typed over it. An accepted suggestion is sent work. Anything
+   else you have to say — a correction to the record, a caveat, a constraint —
+   rides the prompt after the acceptance, never one composed in its place:
+   restating the suggestion invites the worker to re-plan it wider than it
+   asked.
+2. **A doubt survived your spot-check.** It is the next task.
+3. **A flat "nothing left", with no named task, while the state holds no open
+   todo: probe, then end.** Send the literal `what's next` once. If that turn
+   also ends in a flat "nothing left", end, as *Ending* below says. Any turn
+   in which you sent work resets the count. Keep the probe bare, because a
+   leading prompt invites the worker to invent work. While the state holds an
+   open todo, "nothing left" is no end: send the todos by source 3.
+4. **Otherwise send the next task**, from the first source below that applies.
 
 ## Next-task sources
 
@@ -133,8 +186,8 @@ herdr agent prompt "$worker" "<text>" --wait --timeout 590000
    for a fact or act the user alone has, and nothing else: a suggestion that
    either decline covers is not accepted, and your decline is the next
    prompt, typed over it; a suggestion to stop you waits
-   for the end condition (step 3); a suggestion that reports or supplies what
-   only the user has is left untouched (step 2).
+   for the end condition (next-task step 1); a suggestion that reports or
+   supplies what only the user has is left untouched (*Decide* step 2).
    Otherwise accept the suggestion and check it:
 
    ```bash
@@ -159,8 +212,9 @@ herdr agent prompt "$worker" "<text>" --wait --timeout 590000
    I'll ..."). Send exactly that word and nothing else, since restating the
    task invites it to re-plan. An offer between alternatives is a question:
    answer it.
-3. **Task list.** Select the tasks that can be done together, by number or by
-   name ("do 1, 2 and 3"), never alternatives it wants chosen between.
+3. **Open todos.** From the state's open todos, select the tasks that can be
+   done together, by number or by name ("do 1, 2 and 3"), never alternatives
+   it wants chosen between.
 4. **Nothing to go on.** Send `what's next`.
 
 ## Ending
@@ -173,7 +227,7 @@ way. When the worker's box holds a suggestion to stop you, accept it by source
 1; otherwise send the literal `stop the advisor`. Then start the next pass as
 usual, with no closing line: nobody reads your pane, and the worker's stop
 cuts the pass short. Neither the accepted suggestion nor the sent words are
-sent work for step 6's count, so a worker turn that ends without stopping you
+sent work for the probe's count, so a worker turn that ends without stopping you
 leaves the end in force: send it again. The watchdog re-prompts every turn
 that ends while your pane still holds your `-advisor` name, up to eight an
 hour, after which it releases you and notifies the user; a new turn you start
@@ -187,9 +241,6 @@ re-created by the user's next `/herdr-advisor`, not by you.
   it. Wait for the worker's next turn instead.
 - Names expire. On `agent_not_running` or `agent_not_found`, rediscover the
   pair with `herdr agent list` before sending anything else.
-- If the latest response is truncated, follow the Herdr skill's output-recovery
-  procedure before concluding that it holds no question, invitation, task list
-  or "nothing left".
 
 Why each rule exists: `DECISIONS.md`, Q22 onward —
 <https://github.com/OpenSWE/skills/blob/main/skills/herdr-advisor/DECISIONS.md>.
