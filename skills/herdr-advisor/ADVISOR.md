@@ -31,7 +31,9 @@ before it.
 
 **Every pass starts from the worker's state**, never from a wait, because a
 wait for a turn that has already ended never returns. Keep R, the turn whose
-response you last read (none at start), in the state's Loop line. Each pass:
+response you last read (none at start), in the state's Loop line. `agent get`
+numbers a finished turn in `completion_seq` (`turn` on an older Herdr), and
+shows neither before the first turn ends. Each pass:
 
 ```bash
 herdr agent get "$worker"

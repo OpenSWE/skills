@@ -29,10 +29,18 @@ FAKE.chmod(0o755)
 ENV = dict(os.environ, HOME=str(HOME), PATH=f"{HOME}:{os.environ['PATH']}")
 
 
-def run(name, status, turn, grace=0, seconds=3, cap=8, window=3600):
+def agent(name, status, turn, key="completion_seq"):
+    """An `agent get` reply. herdr reports the turn as completion_seq, and omits it until a turn ends."""
+    a = {"name": name, "agent_status": status}
+    if turn:
+        a[key] = turn
+    return json.dumps({"result": {"agent": a}})
+
+
+def run(name, status, turn, grace=0, seconds=3, cap=8, window=3600, key="completion_seq"):
     """Run the watchdog against one fixed state for a few seconds; return its
     calls (excluding get/wait), its log actions, and whether it exited."""
-    STATE.write_text(json.dumps({"result": {"agent": {"name": name, "agent_status": status, "turn": turn}}}))
+    STATE.write_text(agent(name, status, turn, key))
     CALLS.write_text("")
     src = WD.read_text()
     marker = "MAX_BLOCKS, WINDOW_S, GRACE_S, START_S = 8, 3600, 10, 300"   # retuned by text: a rename must fail here, not run at production timings
@@ -54,7 +62,7 @@ def actions():
 
 
 def advisor_state(status, turn):
-    return json.dumps({"result": {"agent": {"name": "pair-advisor", "agent_status": status, "turn": turn}}})
+    return agent("pair-advisor", status, turn)
 
 
 # 1. Planted before `agent start`: no agent yet, then an advisor registers
@@ -68,24 +76,27 @@ calls, exited = run("", "idle", 0, seconds=5)
 assert exited and len(calls) == 1 and calls[0].startswith("notification show") and actions()[-1] == "no-advisor", (calls, actions())
 
 # 2. Name cleared (the end signal) once running: exits without prompting.
-(STATE.parent / "state.next").write_text(json.dumps({"result": {"agent": {"name": "", "agent_status": "idle", "turn": 3}}}))
+(STATE.parent / "state.next").write_text(agent("", "idle", 3))
 calls, exited = run("pair-advisor", "idle", 3)
 assert exited and calls == [] and actions()[-1] == "allowed-end", (calls, actions())
 
 # 3. Renamed to a worker's name (no -advisor suffix): same exit, no prompt.
-(STATE.parent / "state.next").write_text(json.dumps({"result": {"agent": {"name": "pair", "agent_status": "idle", "turn": 3}}}))
+(STATE.parent / "state.next").write_text(agent("pair", "idle", 3))
 calls, exited = run("pair-advisor", "idle", 3)
 assert exited and calls == [] and actions()[-1] == "allowed-end"
 
 # 4. Advisor idle at a new turn: one re-prompt per turn, never two for the same
-#    turn, logged as blocked. Turn 0 (handoff not yet answered) is not a turn.
+#    turn, logged as blocked. No turn ended yet (handoff not yet answered): no
+#    re-prompt. An older herdr's `turn` field counts the same way.
 LOG.unlink()
 calls, exited = run("pair-advisor", "idle", 0)
 assert not exited and not [c for c in calls if c.startswith("agent prompt")], calls
 calls, exited = run("pair-advisor", "idle", 1, seconds=4)
-prompts = [c for c in calls if c.startswith("agent prompt")]
-assert not exited and len(prompts) == 1 and "herdr agent get" in prompts[0], calls
+sent = [c for c in calls if c.startswith("agent prompt")]
+assert not exited and len(sent) == 1 and "herdr agent get" in sent[0], calls
 assert actions() == ["blocked"], actions()
+calls, exited = run("pair-advisor", "idle", 1, key="turn")
+assert not exited and len([c for c in calls if c.startswith("agent prompt")]) == 1, calls
 
 # 5. Blocked (a dialog): never prompts.
 calls, exited = run("pair-advisor", "blocked", 2)
@@ -131,7 +142,7 @@ assert actions() == [], actions()
 # 8. A stop that lands inside the grace (name cleared after the pass's get):
 #    exit, no re-prompt.
 (STATE.parent / "state.next").write_text(advisor_state("idle", 5))
-(STATE.parent / "state.next2").write_text(json.dumps({"result": {"agent": {"name": "", "agent_status": "idle", "turn": 5}}}))
+(STATE.parent / "state.next2").write_text(agent("", "idle", 5))
 calls, exited = run("pair-advisor", "idle", 5, grace=1)
 assert exited and calls == [] and actions() == ["allowed-end"], (calls, actions())
 

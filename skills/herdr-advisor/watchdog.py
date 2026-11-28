@@ -33,11 +33,16 @@ def herdr(*args):
 
 
 def state(pane):
-    """(name, status, turn) of the pane's agent, or ("", "gone", -1) once the pane or agent is gone."""
+    """(name, status, turn) of the pane's agent, or ("", "gone", -1) once the pane or agent is gone.
+
+    turn is a number that rises each time a turn ends: herdr's `completion_seq`,
+    absent until the first turn ends, or `turn` on a herdr that predates it.
+    """
     out = herdr("agent", "get", pane)
     try:
         a = json.loads(out[out.index("{"):])["result"]["agent"]   # herdr prefixes a terminal-title escape
-        return a.get("name") or "", a.get("agent_status") or "", a["turn"] if a.get("turn") is not None else -1
+        turn = a.get("completion_seq", a.get("turn"))
+        return a.get("name") or "", a.get("agent_status") or "", turn if turn is not None else -1
     except Exception:
         return "", "gone", -1
 
@@ -72,7 +77,7 @@ def main(pane):
               "--body", f"Pane {pane} held no *-advisor name after {START_S} s; its loop has no watchdog.")
         return
 
-    last = 0   # turn counts completed turns; 0 until the handoff's turn ends
+    last = 0   # no turn has ended yet: herdr reports nothing (-1), or 0 on an older one
     blocks = []   # times of this process's re-prompts: the cap counts these, so it holds when the log cannot be written
     while True:
         herdr("agent", "wait", pane, "--until", "working", "--until", "blocked", "--timeout", "60000")

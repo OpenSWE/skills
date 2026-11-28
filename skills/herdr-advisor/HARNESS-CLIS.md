@@ -40,7 +40,7 @@ arguments>`. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
 | [Grok Build](https://x.ai/build) | `grok` | `high` ‡ | `--permission-mode dontAsk --allow 'Bash(herdr *)' --allow Read --allow Grep --allow WebSearch --allow WebFetch --deny Edit --deny MCPTool --reasoning-effort <effort> -m <model-id>` |
 | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/cli) | `hermes` | `ultra` | `--reasoning <effort> chat --yolo -t terminal,web --provider <provider> -m <model-id>` |
 | [Kimi Code](https://github.com/MoonshotAI/kimi-code) | `kimi` | config | `--auto --agent-file <skill-dir>/harness/kimi.md -m <model-id>` |
-| [Kiro](https://kiro.dev/cli/) (one turn only, see Gaps) | `kiro` | `max` | `chat --agent herdr-advisor --effort <effort>`, after copying `<skill-dir>/harness/kiro.json` to `~/.kiro/agents/herdr-advisor.json` with its `model` field set to `<model-id>` (no model flag; the agent file carries it) |
+| [Kiro](https://kiro.dev/cli/) | `kiro` | `max` | `chat --agent herdr-advisor --effort <effort>`, after copying `<skill-dir>/harness/kiro.json` to `~/.kiro/agents/herdr-advisor.json` with its `model` field set to `<model-id>` (no model flag; the agent file carries it) |
 | [oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp` | `max` | `--approval-mode write --config <skill-dir>/harness/omp.yml --tools read,grep,glob,bash,web_search --no-extensions -e ~/.omp/agent/extensions/herdr-omp-agent-state.ts --thinking=<effort> --model <model-id>` |
 | [OpenCode](https://github.com/anomalyco/opencode) | `opencode` | none | `-m <provider>/<model-id>` with `OPENCODE_CONFIG=<skill-dir>/harness/opencode.json` in the pane's environment |
 | [pi](https://github.com/earendil-works/pi) | `pi` | `max` | `--tools read,grep,find,ls,bash --no-extensions --thinking <effort> --model <provider>/<model-id>` |
@@ -104,9 +104,10 @@ flag there and take the account's default.
 
 **Kimi Code and oh-my-pi** need their Herdr integration (`herdr integration
 install kimi`, `… omp`, a one-time per-host setup the user runs; `herdr
-integration status` shows it). Without it they stay `idle` at `turn` 0 in
-`herdr agent get` however much they work, so the watchdog sees no turn end
-and never re-prompts: the loop ends at the advisor's first early turn end.
+integration status` shows it). Without it they stay `idle` with no
+`completion_seq` in `herdr agent get` however much they work, so the watchdog
+sees no turn end and never re-prompts: the loop ends at the advisor's first
+early turn end.
 omp's integration is an extension, and the row's `--no-extensions` drops it
 with the rest, hence the explicit `-e` path. Both verified on the reference
 host.
@@ -154,9 +155,12 @@ on the reference host oh-my-openagent drops an `.omo/` directory and a
   otherwise hang.
 - **Kimi Code** `--auto` approves everything the agent file leaves enabled, so
   the shell is open; effort is config-only (`[thinking] effort`), not a flag.
-- **Kiro** has no Herdr integration to install, so `turn` stays 0 in `herdr
-  agent get`, the watchdog never re-prompts, and the loop lasts exactly one
-  turn. Offer it last.
+- **Kiro** has no Herdr integration to install, so `harness/kiro.json`
+  carries its own: a `userPromptSubmit` and a `stop` hook that report each
+  turn's start and end with `herdr pane report-agent`. Keep both hooks in the
+  copy under `~/.kiro/agents/`; without them Herdr sees no turn end and the
+  watchdog never re-prompts. The file must be that global copy: Kiro asks
+  before an agent file inside the workspace reads outside it.
 - **OpenCode** has no effort knob in its interactive command: `--variant` is
   `opencode run` only, and passing it at the top level prints the help and
   exits (`agent_kind_mismatch`).

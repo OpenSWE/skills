@@ -21,7 +21,7 @@ state() { herdr agent get "$P" 2>&1 | strip | python3 -c '
 import json,sys
 t=sys.stdin.read()
 try:
-    a=json.loads(t[t.index("{"):])["result"]["agent"]; print(a.get("agent"), a.get("name"), a.get("agent_status"), a.get("turn"))
+    a=json.loads(t[t.index("{"):])["result"]["agent"]; print(a.get("agent"), a.get("name"), a.get("agent_status"), a.get("completion_seq", a.get("turn")) or 0)
 except Exception: print("- - gone -1")'; }
 note() { printf '%s\n' "$*" >&2; }
 

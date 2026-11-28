@@ -15,5 +15,13 @@
       { "capability": "mcp", "effect": "deny" },
       { "capability": "subagent", "effect": "deny" }
     ]
+  },
+  "hooks": {
+    "userPromptSubmit": [
+      { "command": "herdr pane report-agent --source herdr-advisor:kiro --agent kiro --state working \"$HERDR_PANE_ID\"" }
+    ],
+    "stop": [
+      { "command": "herdr pane report-agent --source herdr-advisor:kiro --agent kiro --state idle \"$HERDR_PANE_ID\"" }
+    ]
   }
 }
