@@ -593,3 +593,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** One flag cannot disagree with itself. Three signals could: a cleared name with a marker left behind keeps a watchdog re-prompting an advisor the worker believes it stopped, and a marker removed under a kept name leaves a pair that reads as live with nothing guarding its loop. So the fault to remove is the silent miss, not the sharing. The name is set in one place, `agent start`, so one check there covers it, and the notification covers a worker that skips the check. Cost: two more commands per launch. Verified offline: the self-test's never-registers scenario now asserts the notification. Not verified on a live pair.
 **Outcome:** applied
 **Ref:** herdr-advisor/SKILL.md (Create or reuse the advisor), herdr-advisor/watchdog.py (`main`, the registration wait), herdr-advisor/watchdog_selftest.py (scenario 1), `.claude-plugin/plugin.json` 1.1.2
+
+## Q76 — herdr-advisor/decision-names — tradeoff
+
+**Question:** The worker numbers its questions from 1 in every batch, and the pong answers by number (`Q1: <answer>`). The STATE block's Decisions field could then hold `Q1` twice, for two different questions. Frank asked to fix it. Who makes a decision's name unique?
+**Options considered:** the worker numbers its questions continuously for the life of the pair / the advisor names each decision in the state by the question's own words, and numbers stay local to one ping
+**Chosen:** The advisor names it. The Decisions template now reads "the question in a few words → answer", and the State section says a number belongs to one ping. The pong keeps `Q1: <answer>`, which is unambiguous because it answers the ping just before it. SKILL.md is unchanged.
+**Decided-by:** agent (Frank asked for the fix and left the way open)
+**Justification:** Continuous numbering rests on the worker's memory, which a compaction resets, and it puts a second `Q<n>` series beside the project journal's own, a clash this file's header already warns about. Words need no memory and no coordination: the state is the only place a number outlived its ping, so the fix belongs there. Not verified on a live pair.
+**Outcome:** applied
+**Ref:** herdr-advisor/ADVISOR.md (State), `.claude-plugin/plugin.json` 1.1.3

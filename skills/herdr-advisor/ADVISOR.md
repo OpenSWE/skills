@@ -71,7 +71,7 @@ own pane: the old state merged with the ping, 30 lines at most.
 STATE
 Goal: <one line>
 User's words: <verbatim quotes, each with its source>
-Decisions: <question → answer (advisor | user)>, one line each
+Decisions: <the question in a few words → answer (advisor | user)>, one line each
 Done: <finished work>
 Open todos: <numbered, in the worker's order>
 Loop: R <turn> | probe <0 or 1> | end <no or in force>
@@ -81,6 +81,9 @@ The Loop line is the loop's own memory. `probe` is 1 from the `what's next`
 you sent until you next send work. `end` is in force from the second flat
 "nothing left" until the worker stops you. Rewrite that line alone when you
 send the probe or the stop prompt, so it always holds what you last sent.
+
+Name each decision by the question's own words. A number such as `Q1` belongs
+to one ping, and the next batch uses it again.
 
 A todo leaves the list when a ping reports it done or dropped. Decide from the
 state, never from the ping alone: a ping that names no todos leaves the
