@@ -31,7 +31,7 @@ before it.
 
 **Every pass starts from the worker's state**, never from a wait, because a
 wait for a turn that has already ended never returns. Keep R, the turn whose
-response you last read (none at start). Each pass:
+response you last read (none at start), in the state's Loop line. Each pass:
 
 ```bash
 herdr agent get "$worker"
@@ -74,7 +74,13 @@ User's words: <verbatim quotes, each with its source>
 Decisions: <question → answer (advisor | user)>, one line each
 Done: <finished work>
 Open todos: <numbered, in the worker's order>
+Loop: R <turn> | probe <0 or 1> | end <no or in force>
 ```
+
+The Loop line is the loop's own memory. `probe` is 1 from the `what's next`
+you sent until you next send work. `end` is in force from the second flat
+"nothing left" until the worker stops you. Rewrite that line alone when you
+send the probe or the stop prompt, so it always holds what you last sent.
 
 A todo leaves the list when a ping reports it done or dropped. Decide from the
 state, never from the ping alone: a ping that names no todos leaves the

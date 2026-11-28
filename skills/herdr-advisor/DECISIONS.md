@@ -573,3 +573,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Outcome:** applied
 **Ref:** herdr-advisor/ADVISOR.md (Decide step 3, AFK stage, Next-task stage, Next-task source 1)
 **Supersedes:** Q72 — only its clause that a suggestion over a question batch is screened against the advisor's answers, and its supersession of Q52, which stands whole again.
+
+## Q74 — herdr-advisor/loop-line — gate-resolution
+
+**Question:** A read of the skill for implicit state machines found three loop variables outside Q72's five-field STATE block: R (the last turn read), the probe count, and the end-in-force flag. They lived only in the advisor's memory. Where do they go, and when are they written?
+**Options considered:** leave them in memory / three more fields / one `Loop:` line in the block; and, for the write, on a ping only / also when the advisor sends the probe or the stop prompt
+**Chosen:** One sixth line, `Loop: R <turn> | probe <0 or 1> | end <no or in force>`. The block is still rewritten on every ping, and the advisor rewrites the Loop line alone when it sends the probe or the stop prompt.
+**Decided-by:** human for the addition (Frank asked for the three variables in the block); agent for the single line and the write on a send
+**Justification:** A context compaction in the advisor lost all three: with R back at "none" the advisor reads the last turn again and can answer it twice, and a lost probe count sends a second probe. One line keeps the block near its 30-line cap. The block is written before *Decide*, so `probe` and `end` change after it is written; without the write on a send, the block would be one pong stale exactly when those two matter. Not verified on a live pair.
+**Outcome:** applied
+**Ref:** herdr-advisor/ADVISOR.md (The loop, State), `.claude-plugin/plugin.json` 1.1.1
