@@ -120,6 +120,21 @@ before the agent starts. `agent_pane_busy` from `agent start` is transient,
 the shell's ownership check, and fires about half the time even after the
 3 s: wait 2 s and retry.
 
+**Check the name before the handoff.** The `-advisor` suffix is the pair's one
+flag: the grill trigger reads it as a live pair, the watchdog keeps the loop
+only under it, and the stop recipe clears it. Confirm it once, where it is
+set:
+
+```bash
+herdr agent get <pane-id>          # .result.agent.name is <advisor-name>
+pgrep -f "watchdog.py <pane-id>"   # prints the watchdog's PID
+```
+
+If either check fails, close the pane and create the advisor again: an
+advisor under another name runs with no watchdog and reads as no pair. A
+watchdog that finds no `-advisor` name within 300 s exits and notifies the
+user.
+
 **The advisor never asks.** Nobody watches its pane, so a permission prompt is
 a hang, not a safeguard. Every row runs in a mode that never prompts, refusing
 or approving; keep it there.

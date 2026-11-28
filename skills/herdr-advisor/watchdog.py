@@ -88,6 +88,8 @@ def main(pane):
         time.sleep(1)
     else:
         log(pane, "no-advisor")
+        herdr("notification", "show", "Herdr advisor unwatched",
+              "--body", f"Pane {pane} held no *-advisor name after {START_S} s; its loop has no watchdog.")
         return
 
     last = 0   # turn counts completed turns; 0 until the handoff's turn ends

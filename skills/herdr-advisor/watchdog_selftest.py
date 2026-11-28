@@ -62,9 +62,9 @@ def advisor_state(status, turn):
 (STATE.parent / "state.next").write_text(advisor_state("idle", 1))
 calls, exited = run("", "idle", 0, seconds=4)
 assert not exited and any(c.startswith("agent prompt") for c in calls), calls
-STATE.write_text("")   # never registers: gives up after START_S, no prompt
+STATE.write_text("")   # never registers: gives up after START_S, no prompt, and tells the user
 calls, exited = run("", "idle", 0, seconds=5)
-assert exited and calls == [] and actions()[-1] == "no-advisor", (calls, actions())
+assert exited and len(calls) == 1 and calls[0].startswith("notification show") and actions()[-1] == "no-advisor", (calls, actions())
 
 # 2. Name cleared (the end signal) once running: exits without prompting.
 (STATE.parent / "state.next").write_text(json.dumps({"result": {"agent": {"name": "", "agent_status": "idle", "turn": 3}}}))
