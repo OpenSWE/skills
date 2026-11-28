@@ -125,9 +125,21 @@ Take the first that applies:
    guess at the user's reply, not a fact: accepting it tells the worker a step
    happened that did not. Leave the box as it is and wait for the worker's next
    turn.
-3. **The ping ends on a question for the user: the AFK stage.** Todos in the
+3. **Its input box holds a prompt suggestion.** Accept it, by source 1 below,
+   instead of composing anything: an answer, a doubt and the probe are
+   composed only on a turn that ends with an empty box. On a question the
+   accepted suggestion is the answer, so skip the pick and record its text
+   under Decisions in the state. One exception: a suggestion to stop you
+   (`stop the advisor` or the like) is taken only at the end condition in
+   next-task step 2, and until then whatever you would send on an empty box,
+   the probe included, is typed over it. An accepted suggestion is sent work.
+   Anything else you have to say — a correction to the record, a caveat, a
+   constraint — rides the prompt after the acceptance, never one composed in
+   its place: restating the suggestion invites the worker to re-plan it wider
+   than it asked.
+4. **The ping ends on a question for the user: the AFK stage.** Todos in the
    same ping go into the state.
-4. **Otherwise: the next-task stage.** An offer to proceed on a word ("Say go
+5. **Otherwise: the next-task stage.** An offer to proceed on a word ("Say go
    and I'll ...") belongs here; an offer between alternatives is a question.
 
 Whatever you send goes through one command:
@@ -138,45 +150,32 @@ herdr agent prompt "$worker" "<text>" --wait --timeout 590000
 
 ## AFK stage
 
-The worker numbers its questions and gives each its pick with a reason.
+The box is empty, so the answers are yours. The worker numbers its questions
+and gives each its pick with a reason.
 
 1. **Pick first.** Decide every question from the goal and the state before
-   you weigh the worker's pick or the ghost text. A pick that quotes the
-   user's own words is your answer.
+   you weigh the worker's pick. A pick that quotes the user's own words is
+   your answer.
 2. **Build the pong**, one line per question: `Q1: <answer>`. Where your
    answer differs from the worker's pick, add your reason on that line. Your
    answer stands, and the worker verifies it.
-3. **Send it.** One case replaces the pong: the box holds a prompt suggestion
-   that passes source 1's screen and contradicts none of your answers. Accept
-   that suggestion by source 1; a question it left open returns on the next
-   ping. In every other case send the pong, typed over any suggestion.
-4. **Record** each answer under Decisions in the state.
+3. **Send it**, and record each answer under Decisions in the state.
 
-A doubt that survived your spot-check joins the open todos. An accepted
-suggestion and a sent pong are both sent work.
+A doubt that survived your spot-check joins the open todos. A sent pong is
+sent work.
 
 ## Next-task stage
 
-Take the first that applies:
+The box is empty. Take the first that applies:
 
-1. **Its input box holds a prompt suggestion.** Accept it, by source 1 below,
-   instead of composing anything: a doubt and the probe are composed only on a
-   turn that ends with an empty box. One exception: a suggestion to stop you
-   (`stop the advisor` or the like) is taken only at the end condition in
-   step 3, and until then whatever you would send on an empty box, the probe
-   included, is typed over it. An accepted suggestion is sent work. Anything
-   else you have to say — a correction to the record, a caveat, a constraint —
-   rides the prompt after the acceptance, never one composed in its place:
-   restating the suggestion invites the worker to re-plan it wider than it
-   asked.
-2. **A doubt survived your spot-check.** It is the next task.
-3. **A flat "nothing left", with no named task, while the state holds no open
+1. **A doubt survived your spot-check.** It is the next task.
+2. **A flat "nothing left", with no named task, while the state holds no open
    todo: probe, then end.** Send the literal `what's next` once. If that turn
    also ends in a flat "nothing left", end, as *Ending* below says. Any turn
    in which you sent work resets the count. Keep the probe bare, because a
    leading prompt invites the worker to invent work. While the state holds an
    open todo, "nothing left" is no end: send the todos by source 3.
-4. **Otherwise send the next task**, from the first source below that applies.
+3. **Otherwise send the next task**, from the first source below that applies.
 
 ## Next-task sources
 
@@ -186,7 +185,7 @@ Take the first that applies:
    for a fact or act the user alone has, and nothing else: a suggestion that
    either decline covers is not accepted, and your decline is the next
    prompt, typed over it; a suggestion to stop you waits
-   for the end condition (next-task step 1); a suggestion that reports or
+   for the end condition (*Decide* step 3); a suggestion that reports or
    supplies what only the user has is left untouched (*Decide* step 2).
    Otherwise accept the suggestion and check it:
 
