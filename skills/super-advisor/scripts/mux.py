@@ -98,6 +98,11 @@ def run(*args):
         return 1, ""
 
 
+def derived(tool, ident):
+    """A name for an unnamed worker, from its id: stable for the pane's or session's life."""
+    return (tool + "-" + re.sub(r"[^a-z0-9]+", "-", ident.lower()).strip("-"))[:24].rstrip("-")
+
+
 def parse(out):
     try:
         return json.loads(out[out.index("{"):])   # herdr prefixes a terminal-title escape
@@ -123,7 +128,7 @@ class Herdr:
         info = parse(run("herdr", "pane", "process-info", "--pane", pane)[1]).get("result", {}).get("process_info", {})
         mine = [p["cmdline"] for p in info.get("foreground_processes", [])
                 if p.get("cmdline") and os.path.basename(p.get("argv0") or "") == a.get("agent")]
-        return {"mode": "herdr", "id": pane, "name": a.get("name") or "", "cmdline": mine[0] if mine else "unknown"}
+        return {"mode": "herdr", "id": pane, "name": a.get("name") or derived("herdr", pane), "cmdline": mine[0] if mine else "unknown"}
 
     @classmethod
     def get(cls, target):
@@ -243,7 +248,7 @@ class Tmux:
         tty = run("tmux", "display-message", "-p", "-t", pane, "#{pane_tty}")[1].strip()
         fg = [l.split(None, 1)[1] for l in run("ps", "-t", tty, "-o", "stat=,args=")[1].splitlines()
               if "+" in l.split(None, 1)[0] and len(l.split(None, 1)) == 2]
-        return {"mode": "tmux", "id": pane, "name": g["name"], "cmdline": fg[0] if fg else "unknown"}
+        return {"mode": "tmux", "id": pane, "name": g["name"] or derived("tmux", pane), "cmdline": fg[0] if fg else "unknown"}
 
     @classmethod
     def wait(cls, target, until=(), timeout=None):
@@ -370,7 +375,7 @@ class PaseoAgent:
         a = cls.inspect(os.environ.get("PASEO_AGENT_ID", ""))
         if not a:
             sys.exit("super-advisor: not supported here: Paseo does not know this agent")
-        return {"mode": "paseo-agent", "id": a["Id"], "name": a.get("Name") or "",
+        return {"mode": "paseo-agent", "id": a["Id"], "name": a.get("Name") or derived("paseo", a["Id"][:8]),
                 "cmdline": f"{a.get('Provider')}/{a.get('Model')} thinking={a.get('Thinking')} mode={a.get('Mode')}"}
 
     @classmethod
@@ -488,7 +493,7 @@ class T3Thread:
         t = cls.show(os.environ.get("T3CODE_THREAD_ID", ""))
         if not t:
             sys.exit("super-advisor: not supported here: the T3 server does not know this thread")
-        return {"mode": "t3-thread", "id": t["threadId"], "name": t.get("title") or "",
+        return {"mode": "t3-thread", "id": t["threadId"], "name": t.get("title") or derived("t3", t["threadId"][:8]),
                 "cmdline": f"{t.get('providerInstanceId')}/{t.get('model')} runtime={t.get('runtimeMode')}"}
 
     @classmethod

@@ -237,4 +237,23 @@ assert not X.ended()
 os.environ["ORCA_AGENT_SESSION_ID"] = "bbbbbbbb-2"
 assert X.ended()
 
+# An unnamed worker: whoami derives its name from its id, so the advisor is always <name>-advisor.
+assert [mux.derived(t, i) for t, i in [("herdr", "w8S:p2"), ("tmux", "%12"), ("paseo", "4a074d57"), ("t3", "0017a257")]] == \
+    ["herdr-w8s-p2", "tmux-12", "paseo-4a074d57", "t3-0017a257"]
+os.environ["HERDR_PANE_ID"] = "w8S:p2"
+replies[:] = [ok({"agent": "claude", "agent_status": "idle"}), (0, "{}")]
+assert mux.Herdr.whoami()["name"] == "herdr-w8s-p2"
+replies[:] = [ok({"name": "kept", "agent": "claude"}), (0, "{}")]
+assert mux.Herdr.whoami()["name"] == "kept"                                   # a registered name is kept
+os.environ["TMUX_PANE"] = "%12"
+tg, mux.Tmux.get = mux.Tmux.get, classmethod(lambda cls, t: {"name": "", "state": "idle"})
+assert mux.Tmux.whoami()["name"] == "tmux-12"
+mux.Tmux.get = tg
+pi, mux.PaseoAgent.inspect = mux.PaseoAgent.inspect, classmethod(lambda cls, i: {"Id": "4a074d57-9f", "Name": ""})
+assert mux.PaseoAgent.whoami()["name"] == "paseo-4a074d57"
+mux.PaseoAgent.inspect = pi
+ts, mux.T3Thread.show = mux.T3Thread.show, classmethod(lambda cls, i: {"threadId": "0017a257-9f", "title": ""})
+assert mux.T3Thread.whoami()["name"] == "t3-0017a257"
+mux.T3Thread.show = ts
+
 print("ok")

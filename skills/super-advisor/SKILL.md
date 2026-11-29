@@ -60,7 +60,7 @@ permissions.
 its agent reports to tmux. So tmux must have `pane_program_state` (newer than
 3.8), and both halves of the pair must report: Claude Code, Codex or pi. The
 chooser offers only those three, by the *tmux* section of `references/HARNESS-CLIS.md`.
-tmux has no agent registry, so you have no name: choose a descriptive base.
+tmux has no agent registry, so `whoami` names you `tmux-<pane>`.
 
 **In an ADE the advisor is in agent mode**, whatever your own mode: a Paseo
 agent, an Orca chat or a T3 thread, with no pane, no screen and no keys.
@@ -151,8 +151,10 @@ the tell and the reset time it names.
 **Name.** `whoami` gives your `id` and your registered `name`; a pane or tab
 label is not an agent name. The advisor is `<worker-name>-advisor`: the watchdog planted
 below keeps its loop alive only under a name with that suffix. Names match
-`[a-z][a-z0-9_-]{0,31}`: shorten the base to at most 24 characters, check for
-collisions, and choose a descriptive base if you are unnamed.
+`[a-z][a-z0-9_-]{0,31}`: shorten the base to at most 24 characters, and check
+for collisions. Unnamed, you get a name from your id (`herdr-w8s-p2`,
+`tmux-12`, `paseo-4a074d57`, `t3-0017a257`, `orca-c4021dc1`), the same after
+any restart, so use it as it stands.
 
 **Reuse** your existing advisor after checking its identity, model, workspace,
 tab, and working directory (in `herdr` mode, `herdr pane process-info --pane

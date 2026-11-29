@@ -70,7 +70,7 @@ agent-mode advisor's watchdog is a detached process that the worker starts.
 
 | Verb | Purpose | Called by |
 |---|---|---|
-| `whoami` | Detect the mode. Print the caller's own id, its name, and its command line or model. | worker |
+| `whoami` | Detect the mode. Print the caller's own id, its name, and its command line or model. An unnamed caller gets `<tool>-<id>` as its name. | worker |
 | `create` | Make the advisor under the name `<worker>-advisor`, start its watchdog, launch the chosen model, print the advisor's id. | worker |
 | `get` | Print one target's name, state (`working`, `idle`, `done`, `blocked`, `unknown`, `gone`), turn number and prompt provenance. | advisor, watchdog |
 | `wait` | Block until the target settles, or until a named state, with a timeout. | advisor, watchdog |

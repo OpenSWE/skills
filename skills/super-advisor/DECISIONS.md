@@ -817,3 +817,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** Frank's answer (Q8, 2026-11-29). The memory had learned from the failed runs, so without the rule it kept handing their mistake back to every new advisor in that folder; the rerun in a fresh folder passed.
 **Outcome:** applied
 **Ref:** super-advisor/ADVISOR.md (Decide, the user's-own-words paragraph), `.claude-plugin/plugin.json` 2.6.1
+
+## Q98 — super-advisor/unnamed-worker — deviation
+
+**Question:** Frank asked how the advisor is named when the worker has no name. `SKILL.md` had the worker choose a descriptive base, which lived only in its context: after compaction it could not find its own advisor, and two unnamed workers could pick the same base. What should the name be?
+**Options considered:** a free descriptive base (as before) / a name derived from the id, only when unnamed / a name derived from the id, always
+**Chosen:** `mux whoami` always prints a name. A registered name is kept; an unnamed worker gets `<tool>-<id>` in Herdr's character set, at most 24 characters: `herdr-w8s-p2`, `tmux-12`, `paseo-<first 8>`, `t3-<first 8>`; Orca keeps `orca-<first 8>`. The advisor is `<name>-advisor` in every case.
+**Decided-by:** human
+**Justification:** Frank's answers to the grill (Q1 to Q4, 2026-11-29), all as recommended. An id-derived name is stable for the pane's or session's life and unique, and Orca's backend had already proved the pattern. A registered name is kept because it reads better; the accepted cost is Herdr name expiry, after which a named worker's `whoami` prints the derived name and a live-pair check misses an advisor created under the old one.
+**Outcome:** applied
+**Ref:** super-advisor/scripts/mux.py (`derived`, four `whoami`), scripts/mux_selftest.py, SKILL.md (Name, tmux), references/VERBS.md (`whoami`), `.claude-plugin/plugin.json` 2.6.2
