@@ -6,8 +6,8 @@ reference host when the table was written; check `command -v` before
 launching. Which model to run is a separate choice: `MODELS.md`.
 
 Every row aims at the same eight capabilities: never ask (nobody watches the
-pane, so a prompt is a hang); never write; read files; run `herdr` and nothing
-else; reach the web; think at `<effort>`; pin `<model-id>`; carry no MCP tools.
+pane, so a prompt is a hang); never write; read files; run `herdr` and the
+skill's `mux.py` and nothing else; reach the web; think at `<effort>`; pin `<model-id>`; carry no MCP tools.
 Never ask comes first: a row takes the narrowest configuration that never
 prompts, a workspace-trust dialog included, keeping a silent refusal of writes
 where the CLI has one and taking its approve-all mode where it has none.
@@ -22,7 +22,9 @@ column names that rung, `id` when the CLI bakes effort into the model id
 model's provider; both spellings are in the closing *Model spellings*
 paragraph. `†` marks a row not yet launched from this skill (copilot: no
 working login on the reference host); the launch is `harness/launch-test.sh`,
-one live row per run. `‡` marks a top rung the CLI's docs do not state.
+one live row per run. `‡` marks a top rung the CLI's docs do not state. `§`
+marks a row whose `mux.py` allow rule, added with the shared script, has not
+been launched yet: its `herdr` rule was.
 
 The launch recipe is in `SKILL.md`; a row supplies its `<kind>` and `<native
 arguments>`. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
@@ -31,20 +33,20 @@ arguments>`. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
 |---|---|---|---|
 | [Amp](https://ampcode.com/docs/cli) | `amp` | mode | `--mode <mode>` |
 | [Antigravity](https://antigravity.google/docs/cli/overview/) | `agy` | `high` | `--dangerously-skip-permissions --effort <effort> --model <model-id>` |
-| [Claude Code](https://code.claude.com/docs/en/overview) | `claude` | `max` | `--permission-mode dontAsk --disallowedTools Edit,Write,NotebookEdit --allowedTools "Bash(herdr:*) Read Grep Glob WebSearch WebFetch" --effort <effort> --model '<model-id>' --strict-mcp-config` |
-| [Cline](https://cline.bot/cli) | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *"]}'` in the pane's environment |
-| [Codex](https://github.com/openai/codex) | `codex` | `max` | `-a never -c default_permissions="herdr-advisor" -c 'permissions.herdr-advisor.extends=":read-only"' -c 'permissions.herdr-advisor.network.enabled=true' -c "permissions.herdr-advisor.network.unix_sockets={\"$HERDR_SOCKET_PATH\"=\"allow\"}" -c 'shell_environment_policy.set.HERDR_ENV="1"' -c "shell_environment_policy.set.HERDR_SOCKET_PATH=\"$HERDR_SOCKET_PATH\"" --search -c model_reasoning_effort=<effort> -m <model-id>` plus one `-c mcp_servers.<name>.enabled=false` per server in `~/.codex/config.toml` (see below) |
+| [Claude Code](https://code.claude.com/docs/en/overview) | `claude` | `max` | `--permission-mode dontAsk --disallowedTools Edit,Write,NotebookEdit --allowedTools "Bash(herdr:*) Bash(python3 <skill-dir>/mux.py:*) Read Grep Glob WebSearch WebFetch" --effort <effort> --model '<model-id>' --strict-mcp-config` |
+| [Cline](https://cline.bot/cli) § | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/mux.py *"]}'` in the pane's environment |
+| [Codex](https://github.com/openai/codex) | `codex` | `max` | `-a never -c default_permissions="super-advisor" -c 'permissions.super-advisor.extends=":read-only"' -c 'permissions.super-advisor.network.enabled=true' -c "permissions.super-advisor.network.unix_sockets={\"$HERDR_SOCKET_PATH\"=\"allow\"}" -c 'shell_environment_policy.set.HERDR_ENV="1"' -c 'shell_environment_policy.set.TERM_PROGRAM="herdr"' -c "shell_environment_policy.set.HERDR_SOCKET_PATH=\"$HERDR_SOCKET_PATH\"" --search -c model_reasoning_effort=<effort> -m <model-id>` plus one `-c mcp_servers.<name>.enabled=false` per server in `~/.codex/config.toml` (see below) |
 | [Copilot](https://github.com/features/copilot/cli) † | `copilot` | `max` | `--allow-all-tools --deny-tool write --deny-tool memory --excluded-tools task --no-ask-user --disable-builtin-mcps --reasoning-effort <effort> --model <model-id>` |
 | [Cursor](https://cursor.com/cli) | `cursor` | id | `--mode=ask -f --trust --model <model-id>` |
 | [Devin](https://devin.ai/cli) | `devin` | id | `--config <skill-dir>/harness/devin.json --permission-mode bypass --respect-workspace-trust false --model <model-id>` |
-| [Grok Build](https://x.ai/build) | `grok` | `high` ‡ | `--permission-mode dontAsk --allow 'Bash(herdr *)' --allow Read --allow Grep --allow WebSearch --allow WebFetch --deny Edit --deny MCPTool --reasoning-effort <effort> -m <model-id>` |
+| [Grok Build](https://x.ai/build) § | `grok` | `high` ‡ | `--permission-mode dontAsk --allow 'Bash(herdr *)' --allow 'Bash(python3 <skill-dir>/mux.py *)' --allow Read --allow Grep --allow WebSearch --allow WebFetch --deny Edit --deny MCPTool --reasoning-effort <effort> -m <model-id>` |
 | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/cli) | `hermes` | `ultra` | `--reasoning <effort> chat --yolo -t terminal,web --provider <provider> -m <model-id>` |
 | [Kimi Code](https://github.com/MoonshotAI/kimi-code) | `kimi` | config | `--auto --agent-file <skill-dir>/harness/kimi.md -m <model-id>` |
-| [Kiro](https://kiro.dev/cli/) | `kiro` | `max` | `chat --agent herdr-advisor --effort <effort>`, after copying `<skill-dir>/harness/kiro.json` to `~/.kiro/agents/herdr-advisor.json` with its `model` field set to `<model-id>` (no model flag; the agent file carries it) |
-| [oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp` | `max` | `--approval-mode write --config <skill-dir>/harness/omp.yml --tools read,grep,glob,bash,web_search --no-extensions -e ~/.omp/agent/extensions/herdr-omp-agent-state.ts --thinking=<effort> --model <model-id>` |
-| [OpenCode](https://github.com/anomalyco/opencode) | `opencode` | none | `-m <provider>/<model-id>` with `OPENCODE_CONFIG=<skill-dir>/harness/opencode.json` in the pane's environment |
+| [Kiro](https://kiro.dev/cli/) § | `kiro` | `max` | `chat --agent super-advisor --effort <effort>`, after copying `<skill-dir>/harness/kiro.json` to `~/.kiro/agents/super-advisor.json` with its `model` field set to `<model-id>` (no model flag; the agent file carries it) |
+| [oh-my-pi](https://github.com/can1357/oh-my-pi) § | `omp` | `max` | `--approval-mode write --config <skill-dir>/harness/omp.yml --tools read,grep,glob,bash,web_search --no-extensions -e ~/.omp/agent/extensions/herdr-omp-agent-state.ts --thinking=<effort> --model <model-id>` |
+| [OpenCode](https://github.com/anomalyco/opencode) § | `opencode` | none | `-m <provider>/<model-id>` with `OPENCODE_CONFIG=<skill-dir>/harness/opencode.json` in the pane's environment |
 | [pi](https://github.com/earendil-works/pi) | `pi` | `max` | `--tools read,grep,find,ls,bash --no-extensions --thinking <effort> --model <provider>/<model-id>` |
-| [Qoder](https://qoder.com/en/cli) | `qodercli` | `max` | `--permission-mode dont_ask --tools Read,Grep,Glob,Bash,WebSearch,WebFetch --allowed-tools 'Bash(herdr:*)' --strict-mcp-config --reasoning-effort <effort> -m <model-id>` |
+| [Qoder](https://qoder.com/en/cli) § | `qodercli` | `max` | `--permission-mode dont_ask --tools Read,Grep,Glob,Bash,WebSearch,WebFetch --allowed-tools 'Bash(herdr:*)' --allowed-tools 'Bash(python3 <skill-dir>/mux.py:*)' --strict-mcp-config --reasoning-effort <effort> -m <model-id>` |
 
 zcode (<https://zcode.z.ai/cn>) has no row: Herdr has no `--kind` for it yet.
 
@@ -74,8 +76,9 @@ with `expected a boolean in mcp_servers.<name>.enabled`.
 **Codex environment.** A `shell_environment_policy` with `inherit = "core"`
 in `~/.codex/config.toml` hands the advisor's shell no `HERDR_*` variables,
 so the Herdr skill's `HERDR_ENV` check fails and the advisor stops on its
-first step without prompting the worker. The two `shell_environment_policy.set`
-overrides put back `HERDR_ENV` and the session socket under any `inherit`,
+first step without prompting the worker. The three `shell_environment_policy.set`
+overrides put back `HERDR_ENV`, the session socket and `TERM_PROGRAM` (which
+`mux.py` reads to find its mode) under any `inherit`,
 and merge with the user's own `set` table rather than replace it. They do not
 widen `inherit`, which would hand the model's shell every other variable.
 

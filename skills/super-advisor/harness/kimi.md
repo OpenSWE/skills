@@ -1,5 +1,5 @@
 ---
-name: herdr-advisor
+name: super-advisor
 description: Read-only Herdr advisor. Reads, searches, browses and drives its worker through herdr; never edits.
 tools:
   - Read

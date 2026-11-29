@@ -5,7 +5,7 @@
 | Skill | What it does |
 |---|---|
 | [`log-decisions`](skills/log-decisions/) | An append-only `DECISIONS.md` journal of the consequential calls the spec didn't settle. |
-| [`herdr-advisor`](skills/herdr-advisor/) | Pairs a [Herdr](https://github.com/herdrdev/herdr) worker with a stronger advisor model that unblocks it and leads it to its next task. |
+| [`super-advisor`](skills/super-advisor/) | Pairs a worker agent with a stronger advisor model that unblocks it and leads it to its next task. Runs in [Herdr](https://github.com/herdrdev/herdr) today; tmux, Paseo, T3 Code and Orca are planned. Named `herdr-advisor` before 2.0.0. |
 | [`lessons`](skills/lessons/) | A `LESSONS.md` ledger: reviews merged work, records each lesson with evidence, and promotes repeated lessons into the code standards. |
 | [`distill-prompt`](skills/distill-prompt/) | Distills a conversation's goal into one prompt that reaches the same outcome in a fresh session. |
 

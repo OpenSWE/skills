@@ -7,7 +7,7 @@
     "grep": "allow",
     "webfetch": "allow",
     "websearch": "allow",
-    "bash": { "*": "deny", "herdr *": "allow" },
+    "bash": { "*": "deny", "herdr *": "allow", "python3 */mux.py *": "allow" },
     "external_directory": "allow",
     "doom_loop": "allow"
   }

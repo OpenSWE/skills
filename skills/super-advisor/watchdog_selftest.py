@@ -11,7 +11,7 @@ import json, os, pathlib, subprocess, sys, tempfile, time
 
 WD = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "watchdog.py").resolve()
 HOME = pathlib.Path(tempfile.mkdtemp())
-LOG = HOME / "Library" / "Logs" / "herdr-advisor.log"
+LOG = HOME / "Library" / "Logs" / "super-advisor.log"
 STATE, CALLS = HOME / "state", HOME / "calls"
 
 FAKE = HOME / "herdr"
@@ -26,7 +26,8 @@ case "$1 $2" in
 esac
 """)
 FAKE.chmod(0o755)
-ENV = dict(os.environ, HOME=str(HOME), PATH=f"{HOME}:{os.environ['PATH']}")
+ENV = dict(os.environ, HOME=str(HOME), PATH=f"{HOME}:{os.environ['PATH']}",
+           PYTHONPATH=str(WD.parent), TERM_PROGRAM="herdr", HERDR_ENV="1")   # wd.py runs from HOME and imports mux
 
 
 def agent(name, status, turn, key="completion_seq"):
@@ -93,7 +94,7 @@ calls, exited = run("pair-advisor", "idle", 0)
 assert not exited and not [c for c in calls if c.startswith("agent prompt")], calls
 calls, exited = run("pair-advisor", "idle", 1, seconds=4)
 sent = [c for c in calls if c.startswith("agent prompt")]
-assert not exited and len(sent) == 1 and "herdr agent get" in sent[0], calls
+assert not exited and len(sent) == 1 and "mux.py get" in sent[0], calls
 assert actions() == ["blocked"], actions()
 calls, exited = run("pair-advisor", "idle", 1, key="turn")
 assert not exited and len([c for c in calls if c.startswith("agent prompt")]) == 1, calls

@@ -1,12 +1,12 @@
 ---
-name: herdr-advisor
+name: super-advisor
 description: >-
-  Pair a Herdr worker with one advisor, a stronger model that answers questions on the user's behalf to unblock the worker and leads it to its next task, by accepting its prompt suggestion or sending it text: a worker "still waiting on your go" gets `go`. Invoked by the user (`/herdr-advisor`), and by you in one case only, before the first step of the work and whatever the plan's size, when a grilling session has ended with its frontier empty, the user's confirmation has you execute the plan now, no advisor pair is live, and the confirmation did not decline one.
+  Pair a worker agent with one advisor, a stronger model that answers questions on the user's behalf to unblock the worker and leads it to its next task, by accepting its prompt suggestion or sending it text: a worker "still waiting on your go" gets `go`. Invoked by the user (`/super-advisor`), and by you in one case only, before the first step of the work and whatever the plan's size, when a grilling session has ended with its frontier empty, the user's confirmation has you execute the plan now, no advisor pair is live, and the confirmation did not decline one.
 ---
 
-# Herdr advisor
+# Super advisor
 
-Invoked by the user (`/herdr-advisor`), or by you in one case: a grilling
+Invoked by the user (`/super-advisor`), or by you in one case: a grilling
 session (the `grilling` skill, however it was entered) has just ended with its
 frontier empty, and the user's next message confirms the plan for you to
 execute in this session, with no `<worker-name>-advisor` live and no opt-out
@@ -27,19 +27,31 @@ drives the worker.
 
 ## Roles
 
-- **Worker**: you, the main Herdr agent doing the user's work. Only you create
+- **Worker**: you, the agent doing the user's work. Only you create
   the pair, and you make every change. Verify advice before acting on it.
 - **Advisor**: a read-only leaf agent. It answers your questions on the user's
   behalf to unblock you, and leads you to your next task by accepting your
   prompt suggestion or sending you text; it never edits, it tells you what to
   change.
 
-Read `~/.agents/skills/herdr/SKILL.md` before operating on agents; this
-workflow authorizes that use of Herdr. Require `HERDR_ENV=1`: outside Herdr,
-tell the user and stop; on the grill trigger, say so in one line and proceed
-alone, as when no eligible model or CLI is installed or the advisor's model is
-at its quota. A trigger never stalls the work. Stay within the user's existing
-goal and permissions.
+**One script drives the pair.** `mux` below is `python3 <skill-dir>/mux.py`,
+where `<skill-dir>` is the absolute path of the folder that holds this file:
+`~/.agents/skills/super-advisor` after `npx skills add`, a folder under
+`~/.claude/plugins/` for the Claude Code plugin. Its nine verbs are the same
+in every mode, and `VERBS.md` maps each to each tool. Start with:
+
+```bash
+mux whoami     # → {"mode", "id", "name", "cmdline"}
+```
+
+`mode` is where you run: `herdr` today; tmux, Paseo, Orca and T3 Code are
+detected and not supported yet. When `whoami` prints `not supported`, tell the
+user and stop; on the grill trigger, say so in one line and proceed alone, as
+when no eligible model or CLI is installed or the advisor's model is at its
+quota. A trigger never stalls the work. In `herdr` mode, read
+`~/.agents/skills/herdr/SKILL.md` before operating on agents; this workflow
+authorizes that use of Herdr. Stay within the user's existing goal and
+permissions.
 Only a fact or act the user alone has (a one-time code, a password, a
 physical step) is the user's to answer; everything else, the advisor answers.
 
@@ -50,9 +62,9 @@ by DeepSWE (<https://deepswe.datacurve.ai/>) and says which are eligible for
 your worker; `HARNESS-CLIS.md` says how each coding-agent CLI launches one, with
 the effort rung and the arguments.
 
-**Your own model.** `herdr pane process-info --pane <your-pane-id>` shows your
-command line; read your model and effort from it by the flags in your CLI's
-`HARNESS-CLIS.md` row. Unreadable: you are the top row of your family.
+**Your own model.** `whoami` shows your command line as `cmdline`; read your
+model and effort from it by the flags in your CLI's `HARNESS-CLIS.md` row.
+Unreadable or `unknown`: you are the top row of your family.
 
 **Ask the user**, in one `AskUserQuestion` dialog with two questions:
 
@@ -72,12 +84,12 @@ On a harness without that tool, write the same two questions as numbered
 options in plain text and end your turn; continue on the user's answer.
 
 **A dead advisor overrides the choice.** Before ending any turn while the pair
-is live, read its pane once: `herdr agent read "$advisor" --source visible`.
+is live, read its pane once: `mux read "$advisor"`.
 Four tells, one remedy: a line beginning `You've hit your` and ending in
 `limit` (Claude Code's weekly, fast and monthly-spend limits; Codex's usage
 limit), a status line naming a model other than the one you launched (Codex
 downgrades silently, and its session log records no error), a permission
-dialog (`agent_status` is `blocked`), which nobody will answer, or the read
+dialog (`mux get` shows `blocked`), which nobody will answer, or the read
 failing because the pane's agent is gone. Stop it by the recipe under *Stop
 the advisor*, and re-create it on the next eligible row of `MODELS.md` that an
 installed harness can launch;
@@ -90,50 +102,37 @@ the tell and the reset time it names.
 
 ## Create or reuse the advisor
 
-**Name.** Run `herdr pane current --current`, then match its `pane_id` in
-`herdr agent list` to find your registered name; a pane or tab label is not an
-agent name. The advisor is `<worker-name>-advisor`: the watchdog planted
+**Name.** `whoami` gives your `id` and your registered `name`; a pane or tab
+label is not an agent name. The advisor is `<worker-name>-advisor`: the watchdog planted
 below keeps its loop alive only under a name with that suffix. Names match
 `[a-z][a-z0-9_-]{0,31}`: shorten the base to at most 24 characters, check for
 collisions, and choose a descriptive base if you are unnamed.
 
 **Reuse** your existing advisor after checking its identity, model, workspace,
-tab, and working directory (`herdr pane process-info --pane <id>` shows its
-command line). Otherwise **create** one to your right, in the same tab and
-cwd. This workflow splits right even when the Herdr skill would split down,
-opens no new tab or workspace, and leaves the user's focus where it is.
-`<skill-dir>` here and below is the absolute path of the folder that holds
-this file: `~/.agents/skills/herdr-advisor` after `npx skills add`, a folder
-under `~/.claude/plugins/` for the Claude Code plugin.
+tab, and working directory (in `herdr` mode, `herdr pane process-info --pane
+<id>` shows its command line). Otherwise **create** one to your right, in the
+same tab and cwd. This workflow splits right even when the Herdr skill would
+split down, opens no new tab or workspace, and leaves the user's focus where
+it is.
 
 ```bash
-herdr pane split --current --direction right --cwd "$PWD" --no-focus   # → .result.pane.pane_id
-herdr pane run <pane-id> "python3 <skill-dir>/watchdog.py <pane-id> &"
-sleep 3
-herdr agent start <advisor-name> --kind <kind> --pane <pane-id> -- <native arguments>
+mux create <advisor-name> <kind> [--env KEY=VALUE]... -- <native arguments>   # → {"id", "state"}
 ```
 
 `<kind>` and `<native arguments>` are the CLI's row in `HARNESS-CLIS.md`,
 with `<model-id>` and `<effort>` filled in; a row that needs environment
-passes it as `--env KEY=VALUE` on `pane split`. The watchdog must be planted
-before the agent starts. `agent_pane_busy` from `agent start` is transient,
-the shell's ownership check, and fires about half the time even after the
-3 s: wait 2 s and retry.
+passes it as `--env KEY=VALUE`. `create` splits the pane, plants the watchdog
+before the agent starts, starts the agent, and retries the transient
+`agent_pane_busy`.
 
-**Check the name before the handoff.** The `-advisor` suffix is the pair's one
-flag: the grill trigger reads it as a live pair, the watchdog keeps the loop
-only under it, and the stop recipe clears it. Confirm it once, where it is
-set:
-
-```bash
-herdr agent get <pane-id>          # .result.agent.name is <advisor-name>
-pgrep -f "watchdog.py <pane-id>"   # prints the watchdog's PID
-```
-
-If either check fails, close the pane and create the advisor again: an
+**It checks the name before it returns.** The `-advisor` suffix is the pair's
+one flag: the grill trigger reads it as a live pair, the watchdog keeps the
+loop only under it, and the stop recipe clears it. So `create` confirms that
+the pane holds `<advisor-name>` and that its watchdog runs; on a miss it
+closes the pane and prints `{"error": …}`: create the advisor again. An
 advisor under another name runs with no watchdog and reads as no pair. A
 watchdog that finds no `-advisor` name within 300 s exits and notifies the
-user.
+user. A `state` of `blocked` is a startup dialog: a dead advisor's tell.
 
 **The advisor never asks.** Nobody watches its pane, so a permission prompt is
 a hang, not a safeguard. Every row runs in a mode that never prompts, refusing
@@ -141,11 +140,12 @@ or approving; keep it there.
 
 ## Hand off
 
-Set `advisor` to its pane ID or registered name, never to whichever pane has UI
-focus. Send the handoff **without `--wait`**, then carry on with your turn:
+Set `advisor` to the `id` that `create` printed or to its registered name,
+never to whichever pane has UI focus. Send the handoff **without `--wait`**,
+then carry on with your turn:
 
 ```bash
-herdr agent prompt "$advisor" "<handoff>"
+mux prompt "$advisor" "<handoff>"
 ```
 
 > Read <skill-dir>/ADVISOR.md and follow it. You are the
@@ -197,11 +197,11 @@ Your side:
   quote.
   Never read an empty advisor pane as "the user": an accepted prompt suggestion
   leaves no text there, and Claude Code logs every prompt as `human` whoever
-  sent it. `herdr agent get <your-pane-id>` settles it positively —
-  `composer.evidence.provenance` is `agent_prompt` when the advisor wrote the
-  text and `api` when it accepted your suggestion. `human` is also Herdr's
-  fallback when it has no evidence, so it proves nothing: while the pair is
-  live, an unattributed prompt is the advisor's.
+  sent it. `mux get <your-id>` settles it positively — `provenance` is
+  `agent_prompt` when the advisor wrote the text and `api` when it accepted
+  your suggestion. `human` is also Herdr's fallback when it has no evidence,
+  and `null` means the tool records none, so neither proves anything: while
+  the pair is live, an unattributed prompt is the advisor's.
 
 ## Stop the advisor
 
@@ -212,19 +212,17 @@ within 10 s; past the cap it releases the advisor and notifies the user. So
 itself: every stop is yours to run. Run it on a `stop the advisor` prompt
 whoever sent it (the user, or the advisor accepting your suggestion or sending
 the words itself, which its manual has it do at its end condition), and on a
-dead advisor's tell. By pane ID, since the name is gone after the first
-command:
+dead advisor's tell:
 
 ```bash
-herdr agent rename <advisor-pane-id> --clear
-herdr agent send-keys <advisor-pane-id> esc
-herdr pane close <advisor-pane-id>
+mux stop "$advisor"
 ```
 
-The close takes the pane, the advisor and its watchdog with it; the first two
-commands still end the loop if the close fails. An ended pair is re-created by
-the user's next `/herdr-advisor`, or by the grill trigger when a later grill
+It clears the name, sends `Esc` and closes the pane. The close takes the
+pane, the advisor and its watchdog with it; the first two steps still end the
+loop if the close fails. An ended pair is re-created by
+the user's next `/super-advisor`, or by the grill trigger when a later grill
 ends; never by you otherwise.
 
 Why each rule exists: `DECISIONS.md`, Q22 onward —
-<https://github.com/OpenSWE/skills/blob/main/skills/herdr-advisor/DECISIONS.md>.
+<https://github.com/OpenSWE/skills/blob/main/skills/super-advisor/DECISIONS.md>.

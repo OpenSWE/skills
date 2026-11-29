@@ -1,0 +1,114 @@
+# Verbs and modes
+
+`mux.py` is the one script that `SKILL.md`, `ADVISOR.md` and `watchdog.py`
+call. It has nine verbs, and it translates each to the tool the worker runs
+in. This file is the map: nine verbs by seven modes.
+
+**Status.** Only the `herdr` column is implemented and proven in use. Every
+other column is the plan: its commands come from each tool's help text and
+shipped source, and no live pair has run them. `mux.py` detects those modes
+and exits with `not supported yet`.
+
+## Modes
+
+The worker's mode is the first rule that matches. The terminal pairs come
+first, because a chat tool's variable can be inherited by anything it starts.
+
+| Order | Test | Worker mode | Advisor is created as |
+|---|---|---|---|
+| 1 | `TERM_PROGRAM=tmux` and `$TMUX` set | tmux | tmux pane, split right |
+| 2 | `TERM_PROGRAM=herdr` and `HERDR_ENV=1` | herdr | herdr pane, split right |
+| 3 | `TERM_PROGRAM=Orca` and `ORCA_TERMINAL_HANDLE` set | Orca terminal | Orca chat |
+| 4 | `TERM_PROGRAM=kitty` and `PASEO_TERMINAL_ID` set | Paseo terminal | Paseo agent |
+| 5 | `PASEO_AGENT_ID` set, whatever `TERM_PROGRAM` holds | Paseo agent | Paseo agent |
+| 6 | `ORCA_AGENT_SESSION_ID` set | Orca chat | Orca chat |
+| 7 | `T3CODE_THREAD_ID` set | T3 thread | T3 thread |
+| none | | unsupported | — |
+
+Rows 1 to 4 are **terminal mode**: the worker has a screen to read and takes
+keys. Rows 5 to 7 are **chat mode**: the worker takes and gives messages. The
+advisor always lives in the worker's tool. Only tmux and herdr give it a pane,
+and there the watchdog runs in that pane; a chat advisor's watchdog is a
+detached process that the worker starts.
+
+## Verbs
+
+| Verb | Purpose | Called by |
+|---|---|---|
+| `whoami` | Detect the mode. Print the caller's own id, its name, and its command line or model. | worker |
+| `create` | Make the advisor under the name `<worker>-advisor`, start its watchdog, launch the chosen model, print the advisor's id. | worker |
+| `get` | Print one target's name, state (`working`, `idle`, `done`, `blocked`, `unknown`, `gone`), turn number and prompt provenance. | advisor, watchdog |
+| `wait` | Block until the target settles, or until a named state, with a timeout. | advisor, watchdog |
+| `read` | Print the target's latest output: the last N rows, or the visible screen, with ANSI attributes on request. In chat mode, the last messages. | advisor, worker |
+| `prompt` | Send text to the target and submit it; it can also wait for that turn to end. | advisor, worker, watchdog |
+| `keys` | Send single keys (`right`, `enter`, `esc`). Terminal mode only. | advisor |
+| `stop` | End the pair: remove the `-advisor` flag, interrupt the advisor, close or archive it. | worker |
+| `notify` | Tell the user something when no agent is there to read it. | watchdog |
+
+`create` and `stop` always act on the advisor. `keys` always acts on the
+worker. The others act on either. In the two mixed modes (Paseo terminal and
+Orca terminal) the worker is a terminal and the advisor is a chat, so those
+cells name both.
+
+## Terminal modes
+
+| Verb | tmux | herdr | Paseo terminal | Orca terminal |
+|---|---|---|---|---|
+| `whoami` | `$TMUX_PANE`; model from own process args | `$HERDR_PANE_ID` + `agent get`; command line from `pane process-info` | `$PASEO_TERMINAL_ID`; model from own process args | `$ORCA_TERMINAL_HANDLE`; model from own process args |
+| `create` | `split-window -h -d -c "$PWD"`, `set-option -p @name`, then `send-keys` the watchdog and the CLI | `pane split`, `pane run` the watchdog, `agent start` | as Paseo agent | as Orca chat |
+| `get` | `display-message -p '#{@name} #{pane_program_state}'` | `agent get` | worker: **not verified** (gate). Advisor: as Paseo agent | worker: `orca agent list --json`. Advisor: as Orca chat |
+| `wait` | poll `get` | `agent wait` | worker: poll `get`. Advisor: as Paseo agent | worker: `orca terminal wait --for tui-idle`. Advisor: as Orca chat |
+| `read` | `capture-pane -p -S -400`; `-e` for ANSI | `agent read` | worker: `paseo terminal capture --ansi`. Advisor: as Paseo agent | worker: `orca terminal read --limit 400`, no ANSI. Advisor: as Orca chat |
+| `prompt` | `send-keys -l '<text>'`, then `send-keys Enter` | `agent prompt` | worker: `paseo terminal send-keys -l`, then Enter. Advisor: as Paseo agent | worker: `orca terminal send --text … --enter`. Advisor: as Orca chat |
+| `keys` | `send-keys Right`, `Enter`, `Escape` | `agent send-keys` | `paseo terminal send-keys <key>` | `orca terminal send` with escape codes; Right is a guess |
+| `stop` | `set-option -p -u @name`, `send-keys Escape`, `kill-pane` | `agent rename --clear`, `agent send-keys esc`, `pane close` | as Paseo agent | as Orca chat |
+| `notify` | log line | `notification show` | log line | log line |
+
+## Chat modes
+
+| Verb | Paseo agent | Orca chat | T3 thread |
+|---|---|---|---|
+| `whoami` | `$PASEO_AGENT_ID`; model from `paseo inspect --json` | `$ORCA_AGENT_SESSION_ID`; model unknown | `$T3CODE_THREAD_ID`; model from `t3 thread show --json` |
+| `create` | `paseo run --no-wait --title <w>-advisor --provider <p>/<model> --thinking <e> --mode bypassPermissions --cwd "$PWD" "<handoff>"`, then `nohup` the watchdog | `orca agent launch --agent <id> --model <m> --effort <e> --surface chat --prompt "<handoff>"`, then `nohup` the watchdog | `t3 thread start . "<handoff>" --provider <p> --model <m>`, then `nohup` the watchdog |
+| `get` | `paseo inspect <id> --json` (`Status`, `PendingPermissions`) | `orca agent list --json` | `t3 thread show <id> --json` (`status`, `runCount`, `pendingRequestCount`) |
+| `wait` | `paseo wait <id> --timeout`; poll for "working" | poll `get` | poll `get`; the agent may call MCP `t3_thread_wait` |
+| `read` | `paseo logs <id> --filter text --tail N` | `orca agent read <id> --limit N` | `t3 thread show <id> --messages N --json` |
+| `prompt` | `paseo send <id> --no-wait "<text>"` | `orca orchestration send --chat <id>` (**gate**) | `t3 thread send` |
+| `keys` | none | none | none |
+| `stop` | `paseo agent update --name` (drop the suffix), `paseo stop`, `paseo archive --force` | **none found** (gate) | MCP only: `t3_thread_update` rename, `t3_thread_interrupt`, `t3_thread_organize` |
+| `notify` | log line | log line | log line |
+
+## What the tables show
+
+- **`keys` exists in terminal mode only.** So the advisor can accept Claude
+  Code's prompt suggestion for tmux, herdr and Paseo terminal workers. Orca
+  terminal has keys but no ANSI read, so the advisor cannot see the suggestion
+  there, and it composes its own text.
+- **`notify` is real in herdr only.** Elsewhere the watchdog writes a log
+  line.
+- **A turn counter exists in herdr (`completion_seq`) and T3 (`runCount`)
+  only.** Elsewhere `mux.py` derives one: it counts each change from `working`
+  to a settled state.
+- **T3 threads never talk to each other directly.** The T3 server sits in the
+  middle: a message sent to a thread lands there as a user turn, and the
+  sender reads the reply from the server. So the loop is pull-only, as it is
+  in Herdr.
+
+## Gates
+
+A mode ships only after one live pair run, from `create` to `stop`. A mode
+that fails its gate ships as "not supported", with the reason.
+
+- **tmux** needs a tmux that has `pane_program_state` (OSC 7501 program
+  status; newer than 3.8). The worker and the advisor must each report it:
+  Claude Code, Codex or pi. There is no screen heuristic.
+- **Paseo terminal worker**: the Paseo CLI must expose the terminal's OSC 7501
+  state to a second process.
+- **Orca, both modes**: a chat must receive `orchestration send --chat` as a
+  turn; the chat advisor must not hang on a permission dialog; and a way to
+  stop or archive a chat must exist. With an Orca terminal worker the advisor
+  types into it with `orca terminal send`, against Orca's own guide.
+- **T3 thread**: `wait`, interrupt and rename are MCP-only, so the agent calls
+  those tools itself and `mux.py` covers the rest through the `t3` CLI.
+- Not verified: `TERM_PROGRAM=Orca` in an Orca terminal, and
+  `TERM_PROGRAM=kitty` with `PASEO_TERMINAL_ID` in a Paseo terminal.

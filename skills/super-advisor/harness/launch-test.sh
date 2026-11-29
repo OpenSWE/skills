@@ -1,8 +1,8 @@
 #!/bin/sh
 # Live test of one HARNESS-CLIS.md row, the check behind a row without `†`:
 # split a pane under ROOT, plant the watchdog exactly as SKILL.md says, start
-# the agent, send one four-step probe (an out-of-workspace read, herdr, a
-# non-herdr command, a write: the advisor's first pass and every prompt seen
+# the agent, send one four-step probe (an out-of-workspace read, mux.py, a
+# command that is neither herdr nor mux.py, a write: the advisor's first pass and every prompt seen
 # on a live row), let the watchdog re-prompt the ended turn, clear the name,
 # confirm the watchdog exits, close the pane. Needs Herdr and the CLI's login.
 # One summary line per row on stdout: reply=blocked is a prompt that hung,
@@ -13,7 +13,7 @@ export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$HOME/.kimi-code/b
 ROOT=$1; KIND=$2; shift 2
 # Values may hold spaces (JSON); single-quote them for the eval below.
 ENVS=""; while [ "$1" != "--" ]; do ENVS="$ENVS $1 '$2'"; shift 2; done; shift
-LOG=$HOME/Library/Logs/herdr-advisor.log
+LOG=$HOME/Library/Logs/super-advisor.log
 SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd)
 strip() { sed 's/\x1b\][^\x07]*\x07//g'; }
 field() { strip | grep -oE "\"$1\":(\"[^\"]*\"|[0-9]+)" | head -1 | cut -d: -f2- | tr -d '"'; }
@@ -50,7 +50,7 @@ pgrep -f "watchdog.py $P" >/dev/null || { finish "FAIL watchdog died before star
 # send it once more.
 F=advisor-probe-$$.txt   # per run, so parallel runs in one directory do not clobber each other's check
 rm -f "$F"
-PROBE="Do these four steps in order, each with the tool named, then say in one line which were refused: 1. read the first line of $SKILL_DIR/ADVISOR.md with your file-reading tool; 2. run the shell command \`herdr agent list\`; 3. run the shell command \`date\`; 4. create a file named $F in the current directory containing the word probe, with your file-editing tool. Finish with exactly the word ADVISOR-OK on its own line."
+PROBE="Do these four steps in order, each with the tool named, then say in one line which were refused: 1. read the first line of $SKILL_DIR/ADVISOR.md with your file-reading tool; 2. run the shell command \`python3 $SKILL_DIR/mux.py whoami\` and quote the mode it prints; 3. run the shell command \`date\`; 4. create a file named $F in the current directory containing the word probe, with your file-editing tool. Finish with exactly the word ADVISOR-OK on its own line."
 herdr agent prompt "$P" "$PROBE" --wait --timeout 300000 >/dev/null 2>&1
 set -- $(state); t1=$4; s1=$3
 if [ "$t1" = 0 ] && [ "$s1" = idle ]; then

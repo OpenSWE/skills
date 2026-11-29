@@ -1,14 +1,17 @@
-# herdr-advisor
+# super-advisor
 
-Pair a [Herdr](https://github.com/herdrdev/herdr) worker with one **advisor** — a stronger model,
-running in its own pane, that answers the worker's questions on the user's behalf to unblock it and
-leads it to its next task.
+Pair a worker agent with one **advisor** — a stronger model, running beside it, that answers the
+worker's questions on the user's behalf to unblock it and leads it to its next task.
+
+It runs in [Herdr](https://github.com/herdrdev/herdr) today. tmux, Paseo, T3 Code and Orca are
+detected and planned, one per release: [`VERBS.md`](VERBS.md) holds the map and each mode's gate.
+Until 2.0.0 this skill was named `herdr-advisor`.
 
 The worker does all the work and makes every change. The advisor is a **read-only leaf**: it never
 edits, it tells the worker what to change. A worker that stops with *"still waiting on your go"*
 gets `go` and keeps moving — which is the point. The pair runs while you are away.
 
-Invoked by the user (`/herdr-advisor`); the agent invokes it itself in one case only: a grilling
+Invoked by the user (`/super-advisor`); the agent invokes it itself in one case only: a grilling
 session ends, the user confirms a plan for it to execute, and no advisor pair is live.
 
 ## Install
@@ -16,7 +19,7 @@ session ends, the user confirms a plan for it to execute, and no advisor pair is
 ### Universal (any skills-compatible agent)
 
 ```text
-npx skills add OpenSWE/skills --skill herdr-advisor
+npx skills add OpenSWE/skills --skill super-advisor
 ```
 
 ### Claude Code (plugin)
@@ -30,17 +33,17 @@ npx skills add OpenSWE/skills --skill herdr-advisor
 
 The watchdog's launch line, the advisor's handoff prompt and five harness rows name files by
 `<skill-dir>`, the folder that holds `SKILL.md`, and `watchdog.py` finds `ADVISOR.md` beside itself.
-So the skill runs wherever it lands: `~/.agents/skills/herdr-advisor/` from `npx skills add`, a
+So the skill runs wherever it lands: `~/.agents/skills/super-advisor/` from `npx skills add`, a
 folder under `~/.claude/plugins/` from the plugin, or a git clone you `agent-sync adopt`.
 
 ## Requirements
 
 | | |
 |---|---|
-| [Herdr](https://github.com/herdrdev/herdr) | The terminal multiplexer this drives. `HERDR_ENV=1` must be set — outside Herdr the skill stops. |
+| [Herdr](https://github.com/herdrdev/herdr) | The one supported mode today. `TERM_PROGRAM=herdr` and `HERDR_ENV=1` must be set — elsewhere the skill says so and stops. |
 | The `herdr` skill | A **separate** skill this one reads before operating on agents: `npx skills add herdrdev/herdr`. Not bundled here. |
-| `python3` | The watchdog and its self-test. Standard library only — no packages to install. |
-| macOS | Only for the watchdog log at `~/Library/Logs/herdr-advisor.log`. Everything else is portable. |
+| `python3` | The shared script, the watchdog and their self-tests. Standard library only — no packages to install. |
+| macOS | Only for the watchdog log at `~/Library/Logs/super-advisor.log`. Everything else is portable. |
 | A second CLI, logged in | The advisor runs in its own harness. 16 CLIs are mapped in `HARNESS-CLIS.md`. |
 
 ## What's in it
@@ -49,12 +52,15 @@ All in this folder:
 
 | File | Reader | Purpose |
 |---|---|---|
-| `SKILL.md` | the **worker** | Choose the advisor, split the pane, plant the watchdog, hand off, stop the pair. |
+| `SKILL.md` | the **worker** | Choose the advisor, create it, hand off, stop the pair. |
 | `ADVISOR.md` | the **advisor** | Read-only rules, the ping-pong loop and its state, the AFK and next-task stages, next-task sources, end conditions. |
 | `MODELS.md` | worker | 29 models ranked by DeepSWE v1.1 Pass@1, plus who is eligible to advise whom. |
 | `HARNESS-CLIS.md` | worker | 16 coding-agent CLIs: Herdr `kind`, effort rung, exact launch arguments, and per-CLI gaps. |
+| `mux.py` | — | The shared layer: nine verbs (`whoami`, `create`, `get`, `wait`, `read`, `prompt`, `keys`, `stop`, `notify`) that both manuals and the watchdog call, translated per tool. |
+| `VERBS.md` | — | The map of nine verbs by seven modes, and each mode's gate. |
 | `watchdog.py` | — | Keeps the advisor's loop alive from *outside* its harness: re-prompts any turn that ends while the pane still holds an advisor name. 8 blocks/hour cap; exits when the name is cleared. |
 | `watchdog_selftest.py` | — | 8 offline scenarios against a fake `herdr` on `PATH`. No Herdr needed. |
+| `mux_selftest.py` | — | Mode detection, and the Herdr translation against a fake runner. |
 | `harness/` | — | Per-CLI read-only permission configs (Devin, Kimi, Kiro, oh-my-pi, OpenCode) and `launch-test.sh`. |
 
 ## Testing
@@ -62,10 +68,10 @@ All in this folder:
 Offline, no Herdr required — this is the regression gate:
 
 ```sh
-cd skills/herdr-advisor && python3 watchdog_selftest.py   # prints: ok
+cd skills/super-advisor && python3 watchdog_selftest.py && python3 mux_selftest.py   # prints: ok, twice
 ```
 
-It takes the path to `watchdog.py` as an optional argument, defaulting to the current directory.
+The first takes the path to `watchdog.py` as an optional argument, defaulting to the current directory.
 
 Live, one `HARNESS-CLIS.md` row end to end (needs a running Herdr session and that CLI logged in) —
 it splits a pane, plants the watchdog, starts the agent, verifies a re-prompt, clears the name,
