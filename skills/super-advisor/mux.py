@@ -529,7 +529,8 @@ class Orca:
     name lives in a file that holds the advisor's session id, and `stop` ends the pair with a marker
     file, as in T3. The chat itself stays open and idle."""
     CHAT = True
-    STATES = {"working": "working", "blocked": "blocked", "waiting": "idle", "done": "idle"}
+    # `waiting` is a chat held at a question or a dialog for the user: live-tested with a pending question.
+    STATES = {"working": "working", "blocked": "blocked", "waiting": "blocked", "done": "idle"}
     SETTLED = ("idle", "blocked")
     END = T3Thread.END
     STORE = PaseoAgent.STORE

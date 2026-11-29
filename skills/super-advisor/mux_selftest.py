@@ -197,8 +197,10 @@ replies[:] = [agents(adv, wrk)]
 assert X.get("orca-bbbbbbbb")["turn"] == 1                                # by whoami's name; an unchanged updatedAt is no new turn
 replies[:] = [agents(("bbbbbbbb-2", "chat", "working", 2), wrk)]
 assert X.get("bbbbbbbb-2")["state"] == "working" and X.get("x")["state"] == "gone"
-replies[:] = [agents(("bbbbbbbb-2", "chat", "waiting", 3), wrk)]
+replies[:] = [agents(("bbbbbbbb-2", "chat", "done", 3), wrk)]
 assert X.get("bbbbbbbb-2")["turn"] == 2                                   # settled again with a new updatedAt
+replies[:] = [agents(("bbbbbbbb-2", "chat", "waiting", 4), wrk)] * 3     # held at a question for the user
+assert X.get("bbbbbbbb-2")["state"] == "blocked" and X.prompt("bbbbbbbb-2", "go") == "blocked"
 assert X.keys("bbbbbbbb-2", "enter") == "unsupported"
 assert X.create("w-advisor", "claude/sonnet", [], []) == {"error": "prompt-required"}
 replies[:] = [(0, json.dumps({"result": {"outcome": {"kind": "terminal", "handle": "term_1"}}}))]   # chat refused: a terminal fallback

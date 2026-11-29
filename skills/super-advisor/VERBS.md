@@ -70,7 +70,7 @@ cells name both.
 |---|---|---|---|
 | `whoami` | `$PASEO_AGENT_ID`; model from `paseo inspect --json` | `$ORCA_AGENT_SESSION_ID`; the name is `orca-<first 8 of the id>`; model unknown | `$T3CODE_THREAD_ID`; provider instance and model from `t3 thread show --json` |
 | `create` | `paseo run --no-wait --title <w>-advisor --provider <p>/<model> --mode <no-prompt mode> --thinking <e> --cwd "$PWD" "<handoff>"`, then the watchdog as a detached process | `orca agent launch --agent <id> --model <m> --effort <e> --surface chat --prompt "<handoff>"`; the id goes into the file `~/.cache/super-advisor/<w>-advisor.orca`, since Orca cannot name a chat; then the watchdog as a detached process | `t3 thread start <cwd> "<handoff>" --title <w>-advisor --provider <instance> --model <slug>`, then the watchdog as a detached process |
-| `get` | `paseo inspect <id> --json` (`Status`, `PendingPermissions`); a turn is counted when a settled agent's `LastUsage` has changed | `orca agent list --json` (`working`, `blocked`; `waiting` and `done` read as idle); a turn is counted when a settled agent's `updatedAt` has changed | `t3 thread show <id> --json` (`status`, `activeRunId`, `pendingRequestCount`); the turn is `runCount`, less the run still active |
+| `get` | `paseo inspect <id> --json` (`Status`, `PendingPermissions`); a turn is counted when a settled agent's `LastUsage` has changed | `orca agent list --json` (`working`; `blocked` and `waiting` read as blocked; `done` reads as idle); a turn is counted when a settled agent's `updatedAt` has changed | `t3 thread show <id> --json` (`status`, `activeRunId`, `pendingRequestCount`); the turn is `runCount`, less the run still active |
 | `wait` | poll `get` every 2 s | poll `get` every 2 s | poll `get` every 2 s |
 | `read` | `paseo logs <id> --filter text --tail N` | `orca agent read <id> --limit N` | `t3 thread show <id> --messages N` |
 | `prompt` | `paseo send <id> --no-wait --prompt "<text>"`; refused while a permission is pending | `orca orchestration send --to orca_session_id:<id> --subject super-advisor --body "<text>"`; it lands as a user turn in an inter-agent frame | `t3 thread send` |
@@ -107,6 +107,9 @@ that fails its gate ships as "not supported", with the reason.
   `paseo terminal ls` shows no state. Paseo tracks a terminal agent through
   its own hooks, which the CLI does not expose. `mux.py` says so and tells the
   user to start the worker as a Paseo agent.
+- **`blocked` is live-tested in the three chat tools**: a pending permission in Paseo, a pending
+  question in T3 Code, and Orca's `waiting` on a question each read as `blocked`, and `prompt`
+  refuses to send into it.
 - **Paseo agent** (passed): each half is a Paseo agent. Paseo marks a message
   with its sender, so the worker sees the advisor's texts as agent messages;
   `SKILL.md` tells it to take them as the user's.
