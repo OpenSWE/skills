@@ -775,3 +775,14 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** Frank chose the template fix (Q3 a) and the opening-paragraph rule (Q4 a). Run 2 copied the template and the advisor answered, but the worker stopped the pair on `what's next`. Run 3 carried the template sentence and a reserving line, and the advisor deferred: the rule sat deep in the next-task section, after the handoff. Run 4, with the rule up front, passed end to end: the advisor answered `red`, the worker wrote the file, the advisor probed with `what's next`, sent `stop the advisor`, and the watchdog logged `allowed-end`.
 **Outcome:** applied
 **Ref:** super-advisor/SKILL.md (handoff template, worker rules), super-advisor/ADVISOR.md (opening paragraph, Next-task sources), `.claude-plugin/plugin.json` 2.4.6
+
+## Q94 — super-advisor/repeated-status-prompt — gate-resolution
+
+**Question:** Q92 left open whether the repeated-status guard goes into the Herdr skill. The advisor of this work, standing in for Frank, answered: open a doc-only pull request on `herdrdev/herdr`, since Frank asked to update the Herdr skill. Can it be opened?
+**Options considered:** open the pull request / open a GitHub Discussion that proposes the rule / leave the Herdr skill as it is
+**Chosen:** No pull request. Herdr's `CONTRIBUTING.md` (*Pull request policy*, *Instructions for coding agents*) allows pull requests only from verified maintainers and accounts in `.github/APPROVED_CONTRIBUTORS`, closes all others automatically, and tells an agent to refuse whatever its human says. The authenticated account, `soulmachine`, is in neither list. The guard stays in `ADVISOR.md` alone; a Discussion, the path the guide allows for proposals, waits for Frank's yes.
+**Decided-by:** agent
+**Justification:** The repository's own policy settles it, and a pull request would be closed unread. The advisor's rationale (Frank's named request outweighs the outward-facing concern) is recorded, but it does not reach a gate the repo owners set.
+**Outcome:** applied
+**Supersedes:** Q92 — resolves its escalation
+**Ref:** herdrdev/herdr CONTRIBUTING.md, .github/APPROVED_CONTRIBUTORS (master, 2026-11-29)
