@@ -67,4 +67,44 @@ calls.clear(); replies[:] = [ok({"name": "w-advisor", "pane_id": "w1:p9"})]
 assert H.stop("w-advisor") == "ok"
 assert calls[1:] == ["herdr agent rename w1:p9 --clear", "herdr agent send-keys w1:p9 esc", "herdr pane close w1:p9"], calls
 
+# 3. The tmux translation. list-panes serves: pane id, @name, program state, last seen state, turn.
+T = mux.Tmux
+panes = lambda *rows: (0, "\n".join("\t".join(r) for r in rows) + "\n")
+
+calls.clear(); replies[:] = [panes(("%1", "w-advisor", "idle", "working", "3"), ("%0", "", "working", "", ""))]
+assert T.get("w-advisor") == {"name": "w-advisor", "state": "idle", "turn": 4, "provenance": None, "id": "%1"}   # working → idle: one turn
+assert calls[1] == "tmux set-option -p -t %1 @mux_state idle ; set-option -p -t %1 @mux_turn 4", calls
+assert len(calls) == 2, calls                                             # the untracked pane %0 is left alone
+
+calls.clear(); replies[:] = [panes(("%0", "", "working", "", ""))]        # first get: tracked from now on, no turn yet
+assert T.get("%0")["turn"] == -1 and calls[1] == "tmux set-option -p -t %0 @mux_state working", calls
+replies[:] = [panes(("%0", "", "idle", "idle", "2"))]                     # no change: nothing counted, nothing written
+calls.clear(); assert T.get("%0")["turn"] == 2 and len(calls) == 1, calls
+replies[:] = [panes(("%0", "", "working", "idle", "2"))]                  # idle → working is no turn end
+assert T.get("%0")["turn"] == 2
+replies[:] = [panes(("%0", "", "", "idle", "2"))]                         # no report: unknown
+assert T.get("%0")["state"] == "unknown"
+replies[:] = [panes(("%0", "", "idle", "idle", "2"))]
+assert T.get("%9")["state"] == "gone"
+replies[:] = [panes(("%0", "", "idle", "idle", "2"))]
+assert T.get("nobody")["state"] == "gone"
+
+calls.clear(); replies[:] = [panes(("%1", "w", "blocked", "blocked", "1"))]   # never type into a dialog
+assert T.prompt("%1", "go") == "blocked" and len(calls) == 1, calls
+
+calls.clear(); replies[:] = [panes(("%1", "w", "idle", "idle", "1"))]
+assert T.prompt("w", "one\ntwo") == "ok"
+assert calls[1:] == ["tmux set-buffer -b mux -- one\ntwo", "tmux paste-buffer -p -d -b mux -t %1", "tmux send-keys -t %1 Enter"], calls
+
+calls.clear(); replies[:] = [panes(("%1", "w", "idle", "idle", "1"))]
+assert T.keys("w", "right", "enter", "esc") == "ok" and calls[1] == "tmux send-keys -t %1 Right Enter Escape", calls
+
+calls.clear(); replies[:] = [panes(("%1", "w-advisor", "working", "working", "1"))]
+assert T.stop("w-advisor") == "ok"
+assert calls[1:] == ["tmux set-option -p -u -t %1 @name", "tmux send-keys -t %1 Escape", "tmux kill-pane -t %1"], calls
+
+calls.clear(); replies[:] = [panes(("%1", "w", "idle", "idle", "1"))]
+T.read("w", lines=400)
+assert calls[1] == "tmux capture-pane -p -t %1 -S -400", calls
+
 print("ok")

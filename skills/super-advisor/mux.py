@@ -22,6 +22,7 @@ error code; the exit status is 0 only on ok.
 import argparse
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -153,7 +154,141 @@ class Herdr:
         return {"id": pane, "state": got["state"]}
 
 
-BACKENDS = {"herdr": Herdr}
+class Tmux:
+    """tmux has no agent registry: the name is the pane option @name, the state is OSC 7501
+    program status (#{pane_program_state}), and the turn number is counted here."""
+    SETTLED = ("idle", "done", "blocked", "error")
+    KEYS = {"right": "Right", "left": "Left", "up": "Up", "down": "Down", "enter": "Enter", "esc": "Escape", "tab": "Tab"}
+    FMT = "#{pane_id}\t#{@name}\t#{pane_program_state}\t#{@mux_state}\t#{@mux_turn}"
+    UNSUPPORTED = ("super-advisor: not supported here: tmux shows no program status for this pane. It needs a tmux "
+                   "that has pane_program_state (newer than 3.8) and an agent that reports OSC 7501 "
+                   "(Claude Code, Codex or pi)")
+
+    @classmethod
+    def observe(cls):
+        """{pane id: (name, state, turn)} from one snapshot, counting a turn for each tracked pane that
+        went from working to settled since the last snapshot. A pane is tracked from its first `get`.
+
+        shortcut: a turn that starts and ends between two snapshots is not counted; the watchdog polls
+        every second, so that takes a sub-second turn. Upgrade when tmux gets a hook on program status.
+        """
+        panes = {}
+        for line in run("tmux", "list-panes", "-a", "-F", cls.FMT)[1].splitlines():
+            f = line.split("\t")
+            if len(f) != 5:
+                continue
+            pane, name, state, last, turn = f[0], f[1], f[2] or "unknown", f[3], int(f[4] or 0)
+            if last and state != last:
+                turn += last == "working" and state in cls.SETTLED
+                run("tmux", "set-option", "-p", "-t", pane, "@mux_state", state, ";",
+                    "set-option", "-p", "-t", pane, "@mux_turn", str(turn))
+            panes[pane] = (name, state, turn, bool(last))
+        return panes
+
+    @classmethod
+    def pane(cls, target, panes):
+        return target if target in panes else next((p for p, v in panes.items() if v[0] and v[0] == target), "")
+
+    @classmethod
+    def get(cls, target):
+        panes = cls.observe()
+        pane = cls.pane(target, panes)
+        if not pane:
+            return {"name": "", "state": "gone", "turn": -1, "provenance": None}
+        name, state, turn, tracked = panes[pane]
+        if not tracked:
+            run("tmux", "set-option", "-p", "-t", pane, "@mux_state", state)
+        return {"name": name, "state": state, "turn": turn or -1, "provenance": None, "id": pane}
+
+    @classmethod
+    def whoami(cls):
+        pane = os.environ.get("TMUX_PANE", "")
+        g = cls.get(pane)
+        if g["state"] in ("unknown", "gone"):
+            sys.exit(cls.UNSUPPORTED)
+        tty = run("tmux", "display-message", "-p", "-t", pane, "#{pane_tty}")[1].strip()
+        fg = [l.split(None, 1)[1] for l in run("ps", "-t", tty, "-o", "stat=,args=")[1].splitlines()
+              if "+" in l.split(None, 1)[0] and len(l.split(None, 1)) == 2]
+        return {"mode": "tmux", "id": pane, "name": g["name"], "cmdline": fg[0] if fg else "unknown"}
+
+    @classmethod
+    def wait(cls, target, until=(), timeout=None):
+        end = time.time() + timeout / 1000 if timeout else None
+        while True:
+            state = cls.get(target)["state"]
+            if state == "gone":
+                return "gone"
+            if state in (until or cls.SETTLED):
+                return "ok"
+            if end and time.time() >= end:
+                return "timeout"
+            time.sleep(1)
+
+    @classmethod
+    def read(cls, target, lines=None, ansi=False):
+        pane = cls.get(target).get("id", target)
+        return run("tmux", "capture-pane", "-p", "-t", pane, *(["-S", f"-{lines}"] if lines else []), *(["-e"] if ansi else []))[1]
+
+    @classmethod
+    def prompt(cls, target, text, wait=False, timeout=None):
+        g = cls.get(target)
+        if g["state"] in ("gone", "blocked"):   # never type into a dialog
+            return g["state"]
+        # A bracketed paste, so a newline in the text does not submit it early.
+        run("tmux", "set-buffer", "-b", "mux", "--", text)
+        run("tmux", "paste-buffer", "-p", "-d", "-b", "mux", "-t", g["id"])
+        time.sleep(0.5)
+        run("tmux", "send-keys", "-t", g["id"], "Enter")
+        if not wait:
+            return "ok"
+        if g["state"] != "working" and cls.wait(target, ("working", "blocked"), 5000) != "ok":
+            return "stalled"
+        return cls.wait(target, (), timeout)
+
+    @classmethod
+    def keys(cls, target, *keys):
+        g = cls.get(target)
+        if g["state"] == "gone":
+            return "gone"
+        return "ok" if run("tmux", "send-keys", "-t", g["id"], *(cls.KEYS.get(k, k) for k in keys))[0] == 0 else "gone"
+
+    @classmethod
+    def stop(cls, target):
+        pane = cls.get(target).get("id", target)
+        run("tmux", "set-option", "-p", "-u", "-t", pane, "@name")
+        run("tmux", "send-keys", "-t", pane, "Escape")
+        return "ok" if run("tmux", "kill-pane", "-t", pane)[0] == 0 else "gone"
+
+    @classmethod
+    def notify(cls, title, body):
+        return "ok" if run("tmux", "display-message", "-d", "10000", f"{title}: {body}")[0] == 0 else "gone"
+
+    @classmethod
+    def create(cls, name, kind, envs, native):
+        """Split right, name the pane, plant the watchdog, start the CLI, check that it reports and is watched."""
+        pane = run("tmux", "split-window", "-h", "-d", "-t", os.environ.get("TMUX_PANE", ""), "-c", os.getcwd(),
+                   *(x for e in envs for x in ("-e", e)), "-P", "-F", "#{pane_id}")[1].strip()
+        if not pane.startswith("%"):
+            return {"error": "split"}
+        run("tmux", "set-option", "-p", "-t", pane, "@name", name)
+        cls.get(pane)   # track it from the start
+        for line in (f"python3 {HERE}/watchdog.py '{pane}' &", shlex.join([kind, *native])):   # the watchdog first
+            run("tmux", "send-keys", "-t", pane, "-l", line)
+            run("tmux", "send-keys", "-t", pane, "Enter")
+            time.sleep(1)
+        for _ in range(30):
+            if cls.get(pane)["state"] != "unknown":
+                break
+            time.sleep(1)
+        got = cls.get(pane)
+        watched = run("pgrep", "-f", f"watchdog.py {pane}")[0] == 0
+        if got["state"] in ("unknown", "gone") or not watched:
+            run("tmux", "kill-pane", "-t", pane)
+            return {"error": "unwatched" if got["state"] not in ("unknown", "gone") else "no-status"}
+        return {"id": pane, "state": got["state"]}
+
+
+BACKENDS = {"herdr": Herdr, "tmux": Tmux}
 
 
 def backend():

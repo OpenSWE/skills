@@ -35,7 +35,7 @@ arguments>`. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
 | [Antigravity](https://antigravity.google/docs/cli/overview/) | `agy` | `high` | `--dangerously-skip-permissions --effort <effort> --model <model-id>` |
 | [Claude Code](https://code.claude.com/docs/en/overview) | `claude` | `max` | `--permission-mode dontAsk --disallowedTools Edit,Write,NotebookEdit --allowedTools "Bash(herdr:*) Bash(python3 <skill-dir>/mux.py:*) Read Grep Glob WebSearch WebFetch" --effort <effort> --model '<model-id>' --strict-mcp-config` |
 | [Cline](https://cline.bot/cli) § | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/mux.py *"]}'` in the pane's environment |
-| [Codex](https://github.com/openai/codex) | `codex` | `max` | `-a never -c default_permissions="super-advisor" -c 'permissions.super-advisor.extends=":read-only"' -c 'permissions.super-advisor.network.enabled=true' -c "permissions.super-advisor.network.unix_sockets={\"$HERDR_SOCKET_PATH\"=\"allow\"}" -c 'shell_environment_policy.set.HERDR_ENV="1"' -c 'shell_environment_policy.set.TERM_PROGRAM="herdr"' -c "shell_environment_policy.set.HERDR_SOCKET_PATH=\"$HERDR_SOCKET_PATH\"" --search -c model_reasoning_effort=<effort> -m <model-id>` plus one `-c mcp_servers.<name>.enabled=false` per server in `~/.codex/config.toml` (see below) |
+| [Codex](https://github.com/openai/codex) | `codex` | `max` | `-a never -c default_permissions="super-advisor" -c 'permissions.super-advisor.extends=":read-only"' -c 'permissions.super-advisor.network.enabled=true' -c "permissions.super-advisor.network.unix_sockets={\"$HERDR_SOCKET_PATH\"=\"allow\"}" -c 'shell_environment_policy.set.HERDR_ENV="1"' -c 'shell_environment_policy.set.TERM_PROGRAM="herdr"' -c "shell_environment_policy.set.HERDR_SOCKET_PATH=\"$HERDR_SOCKET_PATH\"" --search -c "projects={\"<repo-root>\"={trust_level=\"trusted\"}}" -c model_reasoning_effort=<effort> -m <model-id>` plus one `-c mcp_servers.<name>.enabled=false` per server in `~/.codex/config.toml` (see below) |
 | [Copilot](https://github.com/features/copilot/cli) † | `copilot` | `max` | `--allow-all-tools --deny-tool write --deny-tool memory --excluded-tools task --no-ask-user --disable-builtin-mcps --reasoning-effort <effort> --model <model-id>` |
 | [Cursor](https://cursor.com/cli) | `cursor` | id | `--mode=ask -f --trust --model <model-id>` |
 | [Devin](https://devin.ai/cli) | `devin` | id | `--config <skill-dir>/harness/devin.json --permission-mode bypass --respect-workspace-trust false --model <model-id>` |
@@ -82,6 +82,14 @@ overrides put back `HERDR_ENV`, the session socket and `TERM_PROGRAM` (which
 and merge with the user's own `set` table rather than replace it. They do not
 widen `inherit`, which would hand the model's shell every other variable.
 
+**Codex folder trust.** In a repository it has not seen, Codex opens with a
+"Trust this folder?" dialog, which nobody answers. The `projects` override
+marks `<repo-root>` (`git rev-parse --show-toplevel`, or the cwd outside a
+repository) as trusted for this run only; it writes nothing to
+`~/.codex/config.toml`. A second dialog, "Hooks need review", appears while
+the user's own hooks are new or changed: only the user clears that one, so
+take another row until they have.
+
 Leave out `--disable plugins` (drops every plugin skill and hook), `-s
 read-only` (severs the herdr socket) and `--approve-for-me` (a reviewer swap).
 Keep the socket path as an inline TOML table: the dotted form splits on the
@@ -118,6 +126,22 @@ host.
 **OpenCode** still loads the user's global plugins under `OPENCODE_CONFIG`;
 on the reference host oh-my-openagent drops an `.omo/` directory and a
 `.codegraph` symlink into the advisor's cwd. Delete them before committing.
+
+## tmux
+
+In `tmux` mode a pane's state is what its agent reports through OSC 7501, so
+only a CLI that reports can be a worker or an advisor. `mux.py create` runs
+`<kind>` as the command, and it fails with `no-status` when nothing is
+reported within 30 s.
+
+| CLI | Reports | As a tmux advisor |
+|---|---|---|
+| Claude Code | yes, 2.1.332 | Its row, unchanged. Passed a full pair run (create to `stop the advisor`). |
+| pi | yes, 1.7.0 | Its row, unchanged. Passed create, prompt and stop; no full pair run. |
+| Codex | yes, 0.172.0 | Not passed: on the reference host it stopped at the "Hooks need review" dialog. In its row, replace the three `HERDR_*` and socket settings: allow the tmux socket (`network.unix_sockets={"<first field of $TMUX>"="allow"}`), and set `TMUX` and `TERM_PROGRAM="tmux"` under `shell_environment_policy.set`. |
+
+Every other row is unproven in tmux: a CLI that reports no status cannot be
+started there.
 
 ## Gaps
 

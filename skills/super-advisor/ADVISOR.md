@@ -12,8 +12,11 @@ here defines that role, whatever your agent name is.
 - **Leaf.** Never create or consult another advisor, delegate a review, or ask
   the worker to advise you.
 - **One script drives the worker.** `mux` below is `python3 <dir>/mux.py`,
-  where `<dir>` is the folder that holds this file. Its verbs are the same in
-  every mode; `mux whoami` prints yours. In `herdr` mode, read
+  where `<dir>` is the folder that holds this file; your handoff gives the
+  command in full. Type it exactly so every time, as one command with the
+  absolute path: no `cd` before it, no relative path, no pipe or `&&` after
+  it. Your permission rule matches that exact prefix and refuses every other
+  form. Its verbs are the same in every mode; `mux whoami` prints yours. In `herdr` mode, read
   `~/.agents/skills/herdr/SKILL.md` before operating on agents; this workflow
   authorizes that use of Herdr. Set `worker` to the pane ID or registered
   name in your handoff, never to whichever pane has UI focus.

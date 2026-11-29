@@ -4,8 +4,8 @@
 call. It has nine verbs, and it translates each to the tool the worker runs
 in. This file is the map: nine verbs by seven modes.
 
-**Status.** Only the `herdr` column is implemented and proven in use. Every
-other column is the plan: its commands come from each tool's help text and
+**Status.** The `herdr` and `tmux` columns are implemented, and each has passed
+a live pair run. Every other column is the plan: its commands come from each tool's help text and
 shipped source, and no live pair has run them. `mux.py` detects those modes
 and exits with `not supported yet`.
 
@@ -56,13 +56,13 @@ cells name both.
 |---|---|---|---|---|
 | `whoami` | `$TMUX_PANE`; model from own process args | `$HERDR_PANE_ID` + `agent get`; command line from `pane process-info` | `$PASEO_TERMINAL_ID`; model from own process args | `$ORCA_TERMINAL_HANDLE`; model from own process args |
 | `create` | `split-window -h -d -c "$PWD"`, `set-option -p @name`, then `send-keys` the watchdog and the CLI | `pane split`, `pane run` the watchdog, `agent start` | as Paseo agent | as Orca chat |
-| `get` | `display-message -p '#{@name} #{pane_program_state}'` | `agent get` | worker: **not verified** (gate). Advisor: as Paseo agent | worker: `orca agent list --json`. Advisor: as Orca chat |
+| `get` | `list-panes -a -F '#{pane_id} #{@name} #{pane_program_state} …'`; the turn is counted in the pane options `@mux_state` and `@mux_turn` | `agent get` | worker: **not verified** (gate). Advisor: as Paseo agent | worker: `orca agent list --json`. Advisor: as Orca chat |
 | `wait` | poll `get` | `agent wait` | worker: poll `get`. Advisor: as Paseo agent | worker: `orca terminal wait --for tui-idle`. Advisor: as Orca chat |
 | `read` | `capture-pane -p -S -400`; `-e` for ANSI | `agent read` | worker: `paseo terminal capture --ansi`. Advisor: as Paseo agent | worker: `orca terminal read --limit 400`, no ANSI. Advisor: as Orca chat |
-| `prompt` | `send-keys -l '<text>'`, then `send-keys Enter` | `agent prompt` | worker: `paseo terminal send-keys -l`, then Enter. Advisor: as Paseo agent | worker: `orca terminal send --text … --enter`. Advisor: as Orca chat |
+| `prompt` | `set-buffer` + `paste-buffer -p` (a bracketed paste, so a newline does not submit), then `send-keys Enter` | `agent prompt` | worker: `paseo terminal send-keys -l`, then Enter. Advisor: as Paseo agent | worker: `orca terminal send --text … --enter`. Advisor: as Orca chat |
 | `keys` | `send-keys Right`, `Enter`, `Escape` | `agent send-keys` | `paseo terminal send-keys <key>` | `orca terminal send` with escape codes; Right is a guess |
 | `stop` | `set-option -p -u @name`, `send-keys Escape`, `kill-pane` | `agent rename --clear`, `agent send-keys esc`, `pane close` | as Paseo agent | as Orca chat |
-| `notify` | log line | `notification show` | log line | log line |
+| `notify` | `display-message` (the status line) | `notification show` | log line | log line |
 
 ## Chat modes
 
@@ -84,8 +84,8 @@ cells name both.
   Code's prompt suggestion for tmux, herdr and Paseo terminal workers. Orca
   terminal has keys but no ANSI read, so the advisor cannot see the suggestion
   there, and it composes its own text.
-- **`notify` is real in herdr only.** Elsewhere the watchdog writes a log
-  line.
+- **`notify` is a desktop notification in herdr only.** tmux shows it in the
+  status line of an attached client; elsewhere the watchdog writes a log line.
 - **A turn counter exists in herdr (`completion_seq`) and T3 (`runCount`)
   only.** Elsewhere `mux.py` derives one: it counts each change from `working`
   to a settled state.
@@ -99,9 +99,10 @@ cells name both.
 A mode ships only after one live pair run, from `create` to `stop`. A mode
 that fails its gate ships as "not supported", with the reason.
 
-- **tmux** needs a tmux that has `pane_program_state` (OSC 7501 program
-  status; newer than 3.8). The worker and the advisor must each report it:
-  Claude Code, Codex or pi. There is no screen heuristic.
+- **tmux** (passed) needs a tmux that has `pane_program_state` (OSC 7501
+  program status; newer than 3.8). The worker and the advisor must each report
+  it: Claude Code, Codex or pi. There is no screen heuristic. `whoami` exits
+  with the reason when the worker's own pane shows no status.
 - **Paseo terminal worker**: the Paseo CLI must expose the terminal's OSC 7501
   state to a second process.
 - **Orca, both modes**: a chat must receive `orchestration send --chat` as a

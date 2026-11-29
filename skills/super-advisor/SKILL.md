@@ -44,7 +44,7 @@ in every mode, and `VERBS.md` maps each to each tool. Start with:
 mux whoami     # → {"mode", "id", "name", "cmdline"}
 ```
 
-`mode` is where you run: `herdr` today; tmux, Paseo, Orca and T3 Code are
+`mode` is where you run: `herdr` or `tmux` today; Paseo, Orca and T3 Code are
 detected and not supported yet. When `whoami` prints `not supported`, tell the
 user and stop; on the grill trigger, say so in one line and proceed alone, as
 when no eligible model or CLI is installed or the advisor's model is at its
@@ -52,6 +52,12 @@ quota. A trigger never stalls the work. In `herdr` mode, read
 `~/.agents/skills/herdr/SKILL.md` before operating on agents; this workflow
 authorizes that use of Herdr. Stay within the user's existing goal and
 permissions.
+
+**tmux mode** rests on OSC 7501 program status: the state of a pane is what
+its agent reports to tmux. So tmux must have `pane_program_state` (newer than
+3.8), and both halves of the pair must report: Claude Code, Codex or pi. The
+chooser offers only those three, by the *tmux* section of `HARNESS-CLIS.md`.
+tmux has no agent registry, so you have no name: choose a descriptive base.
 Only a fact or act the user alone has (a one-time code, a password, a
 physical step) is the user's to answer; everything else, the advisor answers.
 
@@ -121,7 +127,8 @@ mux create <advisor-name> <kind> [--env KEY=VALUE]... -- <native arguments>   # 
 
 `<kind>` and `<native arguments>` are the CLI's row in `HARNESS-CLIS.md`,
 with `<model-id>` and `<effort>` filled in; a row that needs environment
-passes it as `--env KEY=VALUE`. `create` splits the pane, plants the watchdog
+passes it as `--env KEY=VALUE`. In `tmux` mode `<kind>` is the command that
+starts the CLI. `create` splits the pane, plants the watchdog
 before the agent starts, starts the agent, and retries the transient
 `agent_pane_busy`.
 
@@ -129,7 +136,9 @@ before the agent starts, starts the agent, and retries the transient
 one flag: the grill trigger reads it as a live pair, the watchdog keeps the
 loop only under it, and the stop recipe clears it. So `create` confirms that
 the pane holds `<advisor-name>` and that its watchdog runs; on a miss it
-closes the pane and prints `{"error": …}`: create the advisor again. An
+closes the pane and prints `{"error": …}`: create the advisor again
+(`no-status` in `tmux` mode: the CLI reported nothing within 30 s, so it does
+not report or it sits at a startup dialog; take another row). An
 advisor under another name runs with no watchdog and reads as no pair. A
 watchdog that finds no `-advisor` name within 300 s exits and notifies the
 user. A `state` of `blocked` is a startup dialog: a dead advisor's tell.
@@ -148,7 +157,8 @@ then carry on with your turn:
 mux prompt "$advisor" "<handoff>"
 ```
 
-> Read <skill-dir>/ADVISOR.md and follow it. You are the
+> Read <skill-dir>/ADVISOR.md and follow it. Your mux command is
+> `python3 <skill-dir>/mux.py`, typed in full each time. You are the
 > read-only leaf advisor for worker <worker-name-or-pane-id>: hand every change
 > to the worker, and never create or consult another advisor. Goal: <one line>.
 > The user's own words: <verbatim quotes, or none>. Spec: <path-or-issue, or
