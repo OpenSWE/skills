@@ -5,7 +5,7 @@ SKILL.md, ADVISOR.md and watchdog.py call only this file, so each tool's
 commands are written once. VERBS.md maps every verb to every mode.
 
     mux.py whoami                                  → {"mode", "id", "name", "cmdline"}
-    mux.py create <name> <kind> [--env K=V]... -- <native args>   → {"id", "state"}
+    mux.py create <name> <kind> [--env K=V]... [--prompt TEXT] -- <native args>   → {"id", "state"}
     mux.py get <target>                            → {"name", "state", "turn", "provenance"}
     mux.py wait <target> [--until STATE]... [--timeout MS]
     mux.py read <target> [--lines N] [--ansi]      (--lines: recent rows; without it: the visible screen)
@@ -288,13 +288,128 @@ class Tmux:
         return {"id": pane, "state": got["state"]}
 
 
-BACKENDS = {"herdr": Herdr, "tmux": Tmux}
+class PaseoAgent:
+    """Chat mode: a Paseo agent takes and gives messages, so there is no screen and there are no keys.
+    The advisor is a second Paseo agent, and its watchdog is a detached process."""
+    CHAT = True
+    STATES = {"running": "working", "initializing": "working", "idle": "idle", "error": "error", "closed": "gone"}
+    SETTLED = ("idle", "blocked", "error")
+    STORE = Path.home() / ".cache" / "super-advisor"
+
+    @classmethod
+    def inspect(cls, target):
+        """The agent's record by id, id prefix or name; {} when there is none."""
+        a = parse(run("paseo", "inspect", target, "--json")[1])
+        if "Id" not in a:
+            try:
+                rows = json.loads(run("paseo", "ls", "--json")[1])
+            except ValueError:
+                rows = []
+            ids = [r["id"] for r in rows if r.get("name") == target]
+            a = parse(run("paseo", "inspect", ids[0], "--json")[1]) if ids else {}
+        return a if "Id" in a and not a.get("Archived") else {}
+
+    @classmethod
+    def get(cls, target):
+        a = cls.inspect(target)
+        state = cls.STATES.get(a.get("Status"), "unknown") if a else "gone"
+        if state == "gone":
+            return {"name": "", "state": "gone", "turn": -1, "provenance": None}
+        if a.get("PendingPermissions"):
+            state = "blocked"
+        # Paseo counts no turns. A settled agent whose last-usage record changed has ended a turn
+        # since the last look, whoever was looking; the count is kept in a file both halves share.
+        f = cls.STORE / a["Id"]
+        try:
+            old = json.loads(f.read_text())
+        except (OSError, ValueError):
+            old = {"sig": None, "turn": 0}
+        sig = json.dumps(a.get("LastUsage") or a.get("UpdatedAt"), sort_keys=True)
+        if state in cls.SETTLED and a.get("LastUsage") and sig != old["sig"]:
+            old = {"sig": sig, "turn": old["turn"] + 1}
+            cls.STORE.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(old))
+        return {"name": a.get("Name") or "", "state": state, "turn": old["turn"] or -1, "provenance": None, "id": a["Id"]}
+
+    @classmethod
+    def whoami(cls):
+        a = cls.inspect(os.environ.get("PASEO_AGENT_ID", ""))
+        if not a:
+            sys.exit("super-advisor: not supported here: Paseo does not know this agent")
+        return {"mode": "paseo-agent", "id": a["Id"], "name": a.get("Name") or "",
+                "cmdline": f"{a.get('Provider')}/{a.get('Model')} thinking={a.get('Thinking')} mode={a.get('Mode')}"}
+
+    @classmethod
+    def wait(cls, target, until=(), timeout=None):
+        end = time.time() + timeout / 1000 if timeout else None
+        while True:
+            state = cls.get(target)["state"]
+            if state == "gone":
+                return "gone"
+            if state in (until or cls.SETTLED):
+                return "ok"
+            if end and time.time() >= end:
+                return "timeout"
+            time.sleep(2)
+
+    @classmethod
+    def read(cls, target, lines=None, ansi=False):
+        return run("paseo", "logs", cls.get(target).get("id", target), "--filter", "text", "--tail", str(lines or 20))[1]
+
+    @classmethod
+    def prompt(cls, target, text, wait=False, timeout=None):
+        g = cls.get(target)
+        if g["state"] in ("gone", "blocked"):
+            return g["state"]
+        if run("paseo", "send", g["id"], "--no-wait", "--prompt", text)[0] != 0:
+            return "gone"
+        if not wait:
+            return "ok"
+        if g["state"] != "working" and cls.wait(target, ("working", "blocked"), 10000) != "ok":
+            return "stalled"
+        return cls.wait(target, (), timeout)
+
+    @classmethod
+    def keys(cls, target, *keys):
+        return "unsupported"   # a chat has no keys
+
+    @classmethod
+    def stop(cls, target):
+        """Drop the -advisor suffix (Paseo cannot clear a name), then archive, which interrupts a running turn."""
+        g = cls.get(target)
+        if g["state"] == "gone":
+            return "gone"
+        run("paseo", "agent", "update", g["id"], "--name", g["name"].removesuffix("-advisor") + "-stopped")
+        return "ok" if run("paseo", "archive", g["id"], "--force")[0] == 0 else "gone"
+
+    @classmethod
+    def notify(cls, title, body):
+        return "ok"   # Paseo has no notify command; the watchdog's log line is the record
+
+    @classmethod
+    def create(cls, name, kind, envs, native, prompt=None):
+        """`paseo run` a second agent titled <name>, with the handoff as its first prompt, and watch it."""
+        if not prompt:
+            return {"error": "prompt-required"}
+        rc, out = run("paseo", "run", "--no-wait", "-q", "--title", name, "--provider", kind, "--cwd", os.getcwd(),
+                      *(x for e in envs for x in ("--env", e)), *native, prompt)
+        agent = out.strip().splitlines()[-1].strip() if rc == 0 and out.strip() else ""
+        if not cls.inspect(agent):
+            return {"error": "run"}
+        subprocess.Popen([sys.executable, str(HERE / "watchdog.py"), agent], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"id": agent, "state": cls.get(agent)["state"]}
+
+
+BACKENDS = {"herdr": Herdr, "tmux": Tmux, "paseo-agent": PaseoAgent}
+REASONS = {"paseo-terminal": "a Paseo terminal reports no agent state to the CLI; start the worker as a Paseo agent"}
 
 
 def backend():
     m = mode()
     if m not in BACKENDS:
-        sys.exit(f"super-advisor: {m} is not supported yet" if m else
+        sys.exit(f"super-advisor: not supported here: {REASONS[m]}" if m in REASONS else
+                 f"super-advisor: {m} is not supported yet" if m else
                  "super-advisor: not supported here (no tmux, Herdr, Paseo, Orca or T3 Code session found)")
     return BACKENDS[m]
 
@@ -305,7 +420,7 @@ def main(argv):
     sub.add_parser("whoami")
     c = sub.add_parser("create")
     c.add_argument("name"), c.add_argument("kind"), c.add_argument("--env", action="append", default=[])
-    c.add_argument("native", nargs=argparse.REMAINDER)
+    c.add_argument("--prompt")
     sub.add_parser("get").add_argument("target")
     w = sub.add_parser("wait")
     w.add_argument("target"), w.add_argument("--until", action="append", default=[]), w.add_argument("--timeout", type=int)
@@ -319,12 +434,18 @@ def main(argv):
     sub.add_parser("stop").add_argument("target")
     n = sub.add_parser("notify")
     n.add_argument("title"), n.add_argument("body")
-    a = p.parse_args(argv)
+    cut = argv.index("--") if "--" in argv else len(argv)   # all after a bare -- is the CLI's own
+    a, native = p.parse_args(argv[:cut]), argv[cut + 1:]
     b = backend()
     if a.verb == "whoami":
         out = b.whoami()
     elif a.verb == "create":
-        out = b.create(a.name, a.kind, a.env, a.native[1:] if a.native[:1] == ["--"] else a.native)
+        if getattr(b, "CHAT", False):   # a chat starts on its first prompt
+            out = b.create(a.name, a.kind, a.env, native, a.prompt)
+        else:
+            out = b.create(a.name, a.kind, a.env, native)
+            if a.prompt and "id" in out:
+                b.prompt(out["id"], a.prompt)
     elif a.verb == "get":
         out = b.get(a.target)
     elif a.verb == "wait":

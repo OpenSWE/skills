@@ -4,8 +4,9 @@
 call. It has nine verbs, and it translates each to the tool the worker runs
 in. This file is the map: nine verbs by seven modes.
 
-**Status.** The `herdr` and `tmux` columns are implemented, and each has passed
-a live pair run. Every other column is the plan: its commands come from each tool's help text and
+**Status.** The `herdr`, `tmux` and `Paseo agent` columns are implemented, and
+each has passed a live pair run. The `Paseo terminal` worker failed its gate
+and is refused with the reason. Every other column is the plan: its commands come from each tool's help text and
 shipped source, and no live pair has run them. `mux.py` detects those modes
 and exits with `not supported yet`.
 
@@ -19,7 +20,7 @@ first, because a chat tool's variable can be inherited by anything it starts.
 | 1 | `TERM_PROGRAM=tmux` and `$TMUX` set | tmux | tmux pane, split right |
 | 2 | `TERM_PROGRAM=herdr` and `HERDR_ENV=1` | herdr | herdr pane, split right |
 | 3 | `TERM_PROGRAM=Orca` and `ORCA_TERMINAL_HANDLE` set | Orca terminal | Orca chat |
-| 4 | `TERM_PROGRAM=kitty` and `PASEO_TERMINAL_ID` set | Paseo terminal | Paseo agent |
+| 4 | `TERM_PROGRAM=kitty` and `PASEO_TERMINAL_ID` set | Paseo terminal | not supported (see Gates) |
 | 5 | `PASEO_AGENT_ID` set, whatever `TERM_PROGRAM` holds | Paseo agent | Paseo agent |
 | 6 | `ORCA_AGENT_SESSION_ID` set | Orca chat | Orca chat |
 | 7 | `T3CODE_THREAD_ID` set | T3 thread | T3 thread |
@@ -69,13 +70,13 @@ cells name both.
 | Verb | Paseo agent | Orca chat | T3 thread |
 |---|---|---|---|
 | `whoami` | `$PASEO_AGENT_ID`; model from `paseo inspect --json` | `$ORCA_AGENT_SESSION_ID`; model unknown | `$T3CODE_THREAD_ID`; model from `t3 thread show --json` |
-| `create` | `paseo run --no-wait --title <w>-advisor --provider <p>/<model> --thinking <e> --mode bypassPermissions --cwd "$PWD" "<handoff>"`, then `nohup` the watchdog | `orca agent launch --agent <id> --model <m> --effort <e> --surface chat --prompt "<handoff>"`, then `nohup` the watchdog | `t3 thread start . "<handoff>" --provider <p> --model <m>`, then `nohup` the watchdog |
-| `get` | `paseo inspect <id> --json` (`Status`, `PendingPermissions`) | `orca agent list --json` | `t3 thread show <id> --json` (`status`, `runCount`, `pendingRequestCount`) |
-| `wait` | `paseo wait <id> --timeout`; poll for "working" | poll `get` | poll `get`; the agent may call MCP `t3_thread_wait` |
+| `create` | `paseo run --no-wait --title <w>-advisor --provider <p>/<model> --mode <no-prompt mode> --thinking <e> --cwd "$PWD" "<handoff>"`, then the watchdog as a detached process | `orca agent launch --agent <id> --model <m> --effort <e> --surface chat --prompt "<handoff>"`, then `nohup` the watchdog | `t3 thread start . "<handoff>" --provider <p> --model <m>`, then `nohup` the watchdog |
+| `get` | `paseo inspect <id> --json` (`Status`, `PendingPermissions`); a turn is counted when a settled agent's `LastUsage` has changed | `orca agent list --json` | `t3 thread show <id> --json` (`status`, `runCount`, `pendingRequestCount`) |
+| `wait` | poll `get` every 2 s | poll `get` | poll `get`; the agent may call MCP `t3_thread_wait` |
 | `read` | `paseo logs <id> --filter text --tail N` | `orca agent read <id> --limit N` | `t3 thread show <id> --messages N --json` |
-| `prompt` | `paseo send <id> --no-wait "<text>"` | `orca orchestration send --chat <id>` (**gate**) | `t3 thread send` |
+| `prompt` | `paseo send <id> --no-wait --prompt "<text>"`; refused while a permission is pending | `orca orchestration send --chat <id>` (**gate**) | `t3 thread send` |
 | `keys` | none | none | none |
-| `stop` | `paseo agent update --name` (drop the suffix), `paseo stop`, `paseo archive --force` | **none found** (gate) | MCP only: `t3_thread_update` rename, `t3_thread_interrupt`, `t3_thread_organize` |
+| `stop` | `paseo agent update --name <w>-stopped`, then `paseo archive --force`, which interrupts a running turn | **none found** (gate) | MCP only: `t3_thread_update` rename, `t3_thread_interrupt`, `t3_thread_organize` |
 | `notify` | log line | log line | log line |
 
 ## What the tables show
@@ -103,13 +104,19 @@ that fails its gate ships as "not supported", with the reason.
   program status; newer than 3.8). The worker and the advisor must each report
   it: Claude Code, Codex or pi. There is no screen heuristic. `whoami` exits
   with the reason when the worker's own pane shows no status.
-- **Paseo terminal worker**: the Paseo CLI must expose the terminal's OSC 7501
-  state to a second process.
+- **Paseo terminal worker** (failed): a Paseo terminal does not answer the
+  OSC 7501 probe (it replies to the device-attributes query only), and
+  `paseo terminal ls` shows no state. Paseo tracks a terminal agent through
+  its own hooks, which the CLI does not expose. `mux.py` says so and tells the
+  user to start the worker as a Paseo agent.
+- **Paseo agent** (passed): each half is a Paseo agent. Paseo marks a message
+  with its sender, so the worker sees the advisor's texts as agent messages;
+  `SKILL.md` tells it to take them as the user's.
 - **Orca, both modes**: a chat must receive `orchestration send --chat` as a
   turn; the chat advisor must not hang on a permission dialog; and a way to
   stop or archive a chat must exist. With an Orca terminal worker the advisor
   types into it with `orca terminal send`, against Orca's own guide.
 - **T3 thread**: `wait`, interrupt and rename are MCP-only, so the agent calls
   those tools itself and `mux.py` covers the rest through the `t3` CLI.
-- Not verified: `TERM_PROGRAM=Orca` in an Orca terminal, and
-  `TERM_PROGRAM=kitty` with `PASEO_TERMINAL_ID` in a Paseo terminal.
+- Verified: a Paseo terminal sets `TERM_PROGRAM=kitty` and
+  `PASEO_TERMINAL_ID`. Not verified: `TERM_PROGRAM=Orca` in an Orca terminal.

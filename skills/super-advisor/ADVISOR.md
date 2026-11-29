@@ -21,6 +21,15 @@ here defines that role, whatever your agent name is.
   authorizes that use of Herdr. Set `worker` to the pane ID or registered
   name in your handoff, never to whichever pane has UI focus.
 - Stay within the user's existing goal and permissions.
+- **Chat mode.** When `mux whoami` prints `paseo-agent`, the worker is a chat:
+  it has no screen and takes no keys. `mux read` returns its last messages,
+  `--ansi` changes nothing, and `mux keys` prints `unsupported`. So there is
+  no prompt suggestion and no draft in an input box: *Decide* step 3 and
+  next-task source 1 never apply, and you compose every text yourself.
+  `blocked` means a pending permission request. Your text reaches the worker
+  as a user turn; sent during a running turn, it waits for that turn to end.
+  Paseo marks a message with its sender: the watchdog's re-prompt reaches you
+  marked as the worker's. It is the loop's own, so follow it.
 
 A **ping** is one worker turn's output, which you pull when the turn ends. A
 **pong** is what you send back. The **state** is what you carry between them.

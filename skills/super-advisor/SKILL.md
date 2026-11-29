@@ -58,6 +58,21 @@ its agent reports to tmux. So tmux must have `pane_program_state` (newer than
 3.8), and both halves of the pair must report: Claude Code, Codex or pi. The
 chooser offers only those three, by the *tmux* section of `HARNESS-CLIS.md`.
 tmux has no agent registry, so you have no name: choose a descriptive base.
+
+**Chat mode** (`paseo-agent`): you and the advisor are Paseo agents, with no
+pane, no screen and no keys. Three things change. The chooser asks one
+question, the model: `<kind>` is `provider/model` from `paseo provider ls` and
+`paseo provider models <provider>`, and `HARNESS-CLIS.md` does not apply. The
+native arguments are `paseo run` flags: `--mode <id>` with the provider's
+no-prompt mode (`bypassPermissions` for claude, `full-access` for codex) and
+`--thinking <id>`. And a chat starts on its first prompt, so the handoff goes
+into `create` as `--prompt "<handoff>"`, with no `mux prompt` after it. The
+advisor's watchdog runs detached, and you watch the advisor in Paseo's own
+view. Paseo marks each message with its sender, so the advisor's texts reach
+you as messages from the agent `<your-name>-advisor`, not as the user's.
+They are the user's answers all the same: act on them as this file says, and
+do not ask the user to confirm them. A Paseo *terminal* is not supported: Paseo shows no agent state for it,
+so start the worker as a Paseo agent.
 Only a fact or act the user alone has (a one-time code, a password, a
 physical step) is the user's to answer; everything else, the advisor answers.
 
@@ -96,7 +111,8 @@ Four tells, one remedy: a line beginning `You've hit your` and ending in
 limit), a status line naming a model other than the one you launched (Codex
 downgrades silently, and its session log records no error), a permission
 dialog (`mux get` shows `blocked`), which nobody will answer, or the read
-failing because the pane's agent is gone. Stop it by the recipe under *Stop
+failing because the pane's agent is gone. In chat mode there is no screen:
+the tells are `mux get` showing `error`, `blocked` or `gone`. Stop it by the recipe under *Stop
 the advisor*, and re-create it on the next eligible row of `MODELS.md` that an
 installed harness can launch;
 when the harness's own login is what ran out, launch through its alias row in
@@ -122,7 +138,7 @@ split down, opens no new tab or workspace, and leaves the user's focus where
 it is.
 
 ```bash
-mux create <advisor-name> <kind> [--env KEY=VALUE]... -- <native arguments>   # → {"id", "state"}
+mux create <advisor-name> <kind> [--env KEY=VALUE]... [--prompt "<handoff>"] -- <native arguments>   # → {"id", "state"}
 ```
 
 `<kind>` and `<native arguments>` are the CLI's row in `HARNESS-CLIS.md`,

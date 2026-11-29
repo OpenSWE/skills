@@ -4,6 +4,8 @@
 Run: python3 mux_selftest.py
 """
 import json
+import pathlib
+import tempfile
 
 import mux
 
@@ -22,6 +24,7 @@ for env, want in [
     ({"TERM_PROGRAM": "kitty"}, ""),
 ]:
     assert mux.mode(env) == want, (env, mux.mode(env), want)
+assert "paseo-terminal" in mux.REASONS and "paseo-terminal" not in mux.BACKENDS   # detected, and refused with its reason
 
 # 2. The Herdr translation. `run` is replaced: it records the command and serves the next reply.
 calls, replies = [], []
@@ -106,5 +109,39 @@ assert calls[1:] == ["tmux set-option -p -u -t %1 @name", "tmux send-keys -t %1 
 calls.clear(); replies[:] = [panes(("%1", "w", "idle", "idle", "1"))]
 T.read("w", lines=400)
 assert calls[1] == "tmux capture-pane -p -t %1 -S -400", calls
+
+# 4. The Paseo agent translation. inspect serves the agent's record; the turn count is kept in a file.
+P = mux.PaseoAgent
+P.STORE = pathlib.Path(tempfile.mkdtemp())
+rec = lambda **kw: (0, json.dumps({"Id": "a1", "Name": "w-advisor", "Status": "idle", "PendingPermissions": [], **kw}))
+
+replies[:] = [rec(Status="running")]                                      # no usage yet: no turn has ended
+assert P.get("a1") == {"name": "w-advisor", "state": "working", "turn": -1, "provenance": None, "id": "a1"}
+replies[:] = [rec(LastUsage={"OutputTokens": 5})]                         # settled with a usage record: turn 1
+assert P.get("a1")["turn"] == 1
+replies[:] = [rec(LastUsage={"OutputTokens": 5})]                         # the same record: no new turn
+assert P.get("a1")["turn"] == 1
+replies[:] = [rec(Status="running", LastUsage={"OutputTokens": 9})]       # mid-turn: not counted until it settles
+assert P.get("a1")["turn"] == 1
+replies[:] = [rec(LastUsage={"OutputTokens": 9})]
+assert P.get("a1")["turn"] == 2
+replies[:] = [rec(PendingPermissions=[{"id": "p"}], LastUsage={"OutputTokens": 9})]
+assert P.get("a1")["state"] == "blocked"
+replies[:] = [rec(Archived=True)]
+assert P.get("a1")["state"] == "gone"
+replies[:] = [(1, json.dumps({"error": {"code": "AGENT_NOT_FOUND"}})), (0, json.dumps([{"id": "a1", "name": "w-advisor"}])), rec()]
+assert P.get("w-advisor")["id"] == "a1"                                   # by name, through `paseo ls`
+
+assert P.keys("a1", "right") == "unsupported"
+assert P.create("w-advisor", "claude/sonnet", [], []) == {"error": "prompt-required"}
+
+calls.clear(); replies[:] = [rec(PendingPermissions=[{"id": "p"}])]       # never answer for a pending permission
+assert P.prompt("a1", "go") == "blocked" and len(calls) == 1, calls
+calls.clear(); replies[:] = [rec()]
+assert P.prompt("a1", "go") == "ok" and calls[1] == "paseo send a1 --no-wait --prompt go", calls
+
+calls.clear(); replies[:] = [rec()]
+assert P.stop("a1") == "ok"
+assert calls[1:] == ["paseo agent update a1 --name w-stopped", "paseo archive a1 --force"], calls
 
 print("ok")
