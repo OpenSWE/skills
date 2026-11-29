@@ -401,7 +401,129 @@ class PaseoAgent:
         return {"id": agent, "state": cls.get(agent)["state"]}
 
 
-BACKENDS = {"herdr": Herdr, "tmux": Tmux, "paseo-agent": PaseoAgent}
+class T3Thread:
+    """Chat mode: T3 threads talk through the T3 server. A message sent to a thread lands there as a
+    user turn, and the sender reads the reply from the server. The `t3` CLI can start, send and show;
+    interrupt, rename and archive are MCP tools only, so `stop` ends the pair with a marker file, and
+    the worker then closes the thread with its own tools (SKILL.md)."""
+    CHAT = True
+    SETTLED = ("idle", "blocked", "error")
+    WORKING = ("queued", "running", "starting", "pending")
+    END = "super-advisor: this pair has ended: the worker stopped you. End your turn and run nothing more."
+
+    @classmethod
+    def t3(cls, *args):
+        return run(os.environ.get("T3CODE_CLI_PATH", "t3"), "thread", *args)
+
+    @classmethod
+    def marker(cls, thread):
+        return PaseoAgent.STORE / (thread.replace(":", "_").replace("/", "_") + ".stopped")
+
+    @classmethod
+    def ended(cls):
+        """True once the worker has stopped the calling thread: every verb the advisor runs then tells it so."""
+        return cls.marker(os.environ.get("T3CODE_THREAD_ID", "-")).exists()
+
+    @classmethod
+    def show(cls, target):
+        """The thread's record by id or title; {} when there is none, it is archived, or the pair stopped it."""
+        t = parse(cls.t3("show", target, "--json")[1]).get("thread")
+        if not t:
+            try:
+                rows = json.loads(cls.t3("list", "--json")[1])
+            except ValueError:
+                rows = []
+            ids = [r["threadId"] for r in rows if isinstance(r, dict) and r.get("title") == target]
+            t = parse(cls.t3("show", ids[0], "--json")[1]).get("thread") if ids else None
+        return t if t and not t.get("archived") and not cls.marker(t["threadId"]).exists() else {}
+
+    @classmethod
+    def get(cls, target):
+        t = cls.show(target)
+        if not t:
+            return {"name": "", "state": "gone", "turn": -1, "provenance": None}
+        active = bool(t.get("activeRunId")) or t.get("status") in cls.WORKING
+        state = ("blocked" if t.get("pendingRequestCount") or t.get("status") == "waiting" else
+                 "working" if active else "error" if t.get("status") == "failed" else "idle")
+        turn = (t.get("runCount") or 0) - (1 if active else 0)   # runCount counts started runs
+        return {"name": t.get("title") or "", "state": state, "turn": turn if turn > 0 else -1, "provenance": None,
+                "id": t["threadId"]}
+
+    @classmethod
+    def whoami(cls):
+        t = cls.show(os.environ.get("T3CODE_THREAD_ID", ""))
+        if not t:
+            sys.exit("super-advisor: not supported here: the T3 server does not know this thread")
+        return {"mode": "t3-thread", "id": t["threadId"], "name": t.get("title") or "",
+                "cmdline": f"{t.get('providerInstanceId')}/{t.get('model')} runtime={t.get('runtimeMode')}"}
+
+    @classmethod
+    def wait(cls, target, until=(), timeout=None):
+        end = time.time() + timeout / 1000 if timeout else None
+        while True:
+            if cls.ended():
+                sys.exit(cls.END)
+            state = cls.get(target)["state"]
+            if state == "gone":
+                return "gone"
+            if state in (until or cls.SETTLED):
+                return "ok"
+            if end and time.time() >= end:
+                return "timeout"
+            time.sleep(2)
+
+    @classmethod
+    def read(cls, target, lines=None, ansi=False):
+        return cls.t3("show", cls.get(target).get("id", target), "--messages", str(lines or 6))[1]
+
+    @classmethod
+    def prompt(cls, target, text, wait=False, timeout=None):
+        g = cls.get(target)
+        if g["state"] in ("gone", "blocked"):
+            return g["state"]
+        if cls.t3("send", g["id"], text)[0] != 0:   # a busy thread gets it as its next turn
+            return "gone"
+        if not wait:
+            return "ok"
+        if g["state"] != "working" and cls.wait(target, ("working", "blocked"), 10000) != "ok":
+            return "stalled"
+        return cls.wait(target, (), timeout)
+
+    @classmethod
+    def keys(cls, target, *keys):
+        return "unsupported"
+
+    @classmethod
+    def stop(cls, target):
+        g = cls.get(target)
+        if g["state"] == "gone":
+            return "gone"
+        m = cls.marker(g["id"])
+        m.parent.mkdir(parents=True, exist_ok=True)
+        m.write_text(g["name"])   # from here on the thread reads as gone: the watchdog exits, the advisor's verbs refuse
+        cls.t3("send", g["id"], cls.END)
+        return "ok"
+
+    @classmethod
+    def notify(cls, title, body):
+        return "ok"
+
+    @classmethod
+    def create(cls, name, kind, envs, native, prompt=None):
+        """`t3 thread start` a second thread titled <name>, with the handoff as its first message, and watch it."""
+        if not prompt:
+            return {"error": "prompt-required"}
+        provider, _, model = kind.partition("/")
+        out = cls.t3("start", os.getcwd(), prompt, "--title", name, "--provider", provider, "--model", model, "--json", *native)[1]
+        thread = parse(out).get("threadId")
+        if not thread:
+            return {"error": "start", "detail": out.strip()[:200]}
+        subprocess.Popen([sys.executable, str(HERE / "watchdog.py"), thread], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"id": thread, "state": cls.get(thread)["state"]}
+
+
+BACKENDS = {"herdr": Herdr, "tmux": Tmux, "paseo-agent": PaseoAgent, "t3-thread": T3Thread}
 REASONS = {"paseo-terminal": "a Paseo terminal reports no agent state to the CLI; start the worker as a Paseo agent"}
 
 
@@ -411,6 +533,8 @@ def backend():
         sys.exit(f"super-advisor: not supported here: {REASONS[m]}" if m in REASONS else
                  f"super-advisor: {m} is not supported yet" if m else
                  "super-advisor: not supported here (no tmux, Herdr, Paseo, Orca or T3 Code session found)")
+    if m == "t3-thread" and T3Thread.ended():
+        sys.exit(T3Thread.END)
     return BACKENDS[m]
 
 

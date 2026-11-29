@@ -144,4 +144,43 @@ calls.clear(); replies[:] = [rec()]
 assert P.stop("a1") == "ok"
 assert calls[1:] == ["paseo agent update a1 --name w-stopped", "paseo archive a1 --force"], calls
 
+# 5. The T3 thread translation. `t3 thread show` serves the record; runCount is a real counter.
+X = mux.T3Thread
+thr = lambda **kw: (0, json.dumps({"thread": {"threadId": "mcp:t1", "title": "w-advisor", "status": "completed",
+                                              "activeRunId": None, "runCount": 3, "pendingRequestCount": 0, **kw}}))
+import os
+os.environ.pop("T3CODE_CLI_PATH", None); os.environ["T3CODE_THREAD_ID"] = "mcp:me"
+
+replies[:] = [thr()]
+assert X.get("mcp:t1") == {"name": "w-advisor", "state": "idle", "turn": 3, "provenance": None, "id": "mcp:t1"}
+replies[:] = [thr(status="running", activeRunId="r4", runCount=4)]        # the running run has not ended
+assert X.get("mcp:t1")["state"] == "working" and X.get("mcp:t1")["turn"] == -1   # second get: no reply left → gone
+replies[:] = [thr(status="running", activeRunId="r4", runCount=4)]
+assert X.get("mcp:t1")["turn"] == 3
+replies[:] = [thr(status="running", activeRunId="r1", runCount=1)]        # first run still going: no turn yet
+assert X.get("mcp:t1")["turn"] == -1
+replies[:] = [thr(pendingRequestCount=1)]
+assert X.get("mcp:t1")["state"] == "blocked"
+replies[:] = [thr(status="failed")]
+assert X.get("mcp:t1")["state"] == "error"
+replies[:] = [thr(archived=True)]
+assert X.get("mcp:t1")["state"] == "gone"
+replies[:] = [(0, "Thread w-advisor is no longer available."), (0, json.dumps([{"threadId": "mcp:t1", "title": "w-advisor"}])), thr()]
+assert X.get("w-advisor")["id"] == "mcp:t1"                               # by title, through `t3 thread list`
+
+assert X.keys("mcp:t1", "enter") == "unsupported"
+assert X.create("w-advisor", "claudeAgent/sonnet", [], []) == {"error": "prompt-required"}
+calls.clear(); replies[:] = [thr()]
+assert X.prompt("mcp:t1", "go") == "ok" and calls[1] == "t3 thread send mcp:t1 go", calls
+
+# stop: the CLI cannot rename or archive, so a marker ends the pair: the thread then reads as gone
+# (the watchdog exits), and every verb the stopped advisor runs tells it to end its turn.
+calls.clear(); replies[:] = [thr()]
+assert X.stop("mcp:t1") == "ok" and calls[1].startswith("t3 thread send mcp:t1 super-advisor: this pair has ended"), calls
+replies[:] = [thr()]
+assert X.get("mcp:t1")["state"] == "gone"
+assert not X.ended()
+os.environ["T3CODE_THREAD_ID"] = "mcp:t1"
+assert X.ended()
+
 print("ok")

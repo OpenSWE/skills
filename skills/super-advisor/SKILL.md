@@ -59,8 +59,9 @@ its agent reports to tmux. So tmux must have `pane_program_state` (newer than
 chooser offers only those three, by the *tmux* section of `HARNESS-CLIS.md`.
 tmux has no agent registry, so you have no name: choose a descriptive base.
 
-**Chat mode** (`paseo-agent`): you and the advisor are Paseo agents, with no
-pane, no screen and no keys. Three things change. The chooser asks one
+**Chat mode** (`paseo-agent`, `t3-thread`): you and the advisor are Paseo
+agents or T3 threads, with no pane, no screen and no keys. Three things
+change. The chooser asks one
 question, the model: `<kind>` is `provider/model` from `paseo provider ls` and
 `paseo provider models <provider>`, and `HARNESS-CLIS.md` does not apply. The
 native arguments are `paseo run` flags: `--mode <id>` with the provider's
@@ -71,8 +72,14 @@ advisor's watchdog runs detached, and you watch the advisor in Paseo's own
 view. Paseo marks each message with its sender, so the advisor's texts reach
 you as messages from the agent `<your-name>-advisor`, not as the user's.
 They are the user's answers all the same: act on them as this file says, and
-do not ask the user to confirm them. A Paseo *terminal* is not supported: Paseo shows no agent state for it,
-so start the worker as a Paseo agent.
+do not ask the user to confirm them. A Paseo *terminal* is not supported:
+Paseo shows no agent state for it, so start the worker as a Paseo agent.
+
+In `t3-thread` mode `<kind>` is `<provider-instance>/<model-slug>`
+(`claudeAgent/claude-opus-5-5`; your own pair is in `whoami`'s `cmdline`),
+there are no native arguments, and a T3 project must hold your cwd. The
+advisor's texts reach you as plain user turns.
+
 Only a fact or act the user alone has (a one-time code, a password, a
 physical step) is the user's to answer; everything else, the advisor answers.
 
@@ -246,7 +253,11 @@ mux stop "$advisor"
 
 It clears the name, sends `Esc` and closes the pane. The close takes the
 pane, the advisor and its watchdog with it; the first two steps still end the
-loop if the close fails. An ended pair is re-created by
+loop if the close fails. In `t3-thread` mode the `t3` CLI cannot interrupt or
+archive, so `mux stop` only ends the loop (the watchdog exits, and every mux
+verb the advisor runs tells it the pair has ended). Close the thread yourself
+right after it: call your `t3_thread_interrupt` tool on the advisor's thread
+with `stop: true`, then `t3_thread_organize` to archive it. An ended pair is re-created by
 the user's next `/super-advisor`, or by the grill trigger when a later grill
 ends; never by you otherwise.
 
