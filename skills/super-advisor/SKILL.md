@@ -34,11 +34,11 @@ drives the worker.
   prompt suggestion or sending you text; it never edits, it tells you what to
   change.
 
-**One script drives the pair.** `mux` below is `python3 <skill-dir>/mux.py`,
+**One script drives the pair.** `mux` below is `python3 <skill-dir>/scripts/mux.py`,
 where `<skill-dir>` is the absolute path of the folder that holds this file:
 `~/.agents/skills/super-advisor` after `npx skills add`, a folder under
 `~/.claude/plugins/` for the Claude Code plugin. Its nine verbs are the same
-in every mode, and `VERBS.md` maps each to each tool. Its *Terms* section
+in every mode, and `references/VERBS.md` maps each to each tool. Its *Terms* section
 defines the words this file uses: terminal multiplexer, ADE, terminal mode
 and agent mode. Start with:
 
@@ -59,13 +59,13 @@ permissions.
 **tmux mode** rests on OSC 7501 program status: the state of a pane is what
 its agent reports to tmux. So tmux must have `pane_program_state` (newer than
 3.8), and both halves of the pair must report: Claude Code, Codex or pi. The
-chooser offers only those three, by the *tmux* section of `HARNESS-CLIS.md`.
+chooser offers only those three, by the *tmux* section of `references/HARNESS-CLIS.md`.
 tmux has no agent registry, so you have no name: choose a descriptive base.
 
 **In an ADE the advisor is in agent mode**, whatever your own mode: a Paseo
 agent, an Orca chat or a T3 thread, with no pane, no screen and no keys.
 Three things change. The chooser asks one question, the model, and
-`HARNESS-CLIS.md` does not apply. An agent starts on its first prompt, so
+`references/HARNESS-CLIS.md` does not apply. An agent starts on its first prompt, so
 the handoff goes into `create` as `--prompt "<handoff>"`, with no `mux
 prompt` after it. And the advisor's watchdog runs detached; you watch the
 advisor in the ADE's own view. Each ADE then differs as follows.
@@ -102,23 +102,23 @@ physical step) is the user's to answer; everything else, the advisor answers.
 
 ## Choose the advisor
 
-Two files in this directory settle the choice: `MODELS.md` ranks the models
+Two files in `references/` settle the choice: `references/MODELS.md` ranks the models
 by DeepSWE (<https://deepswe.datacurve.ai/>) and says which are eligible for
-your worker; `HARNESS-CLIS.md` says how each coding-agent CLI launches one, with
+your worker; `references/HARNESS-CLIS.md` says how each coding-agent CLI launches one, with
 the effort rung and the arguments.
 
 **Your own model.** `whoami` shows your command line as `cmdline`; read your
-model and effort from it by the flags in your CLI's `HARNESS-CLIS.md` row.
+model and effort from it by the flags in your CLI's `references/HARNESS-CLIS.md` row.
 Unreadable or `unknown`: you are the top row of your family.
 
 **Ask the user**, in one `AskUserQuestion` dialog with two questions:
 
-1. *Advisor model*: the eligible rows from `MODELS.md`, best first, at most
+1. *Advisor model*: the eligible rows from `references/MODELS.md`, best first, at most
    four; the first is your recommendation, the other-family row of highest
    rank, marked "(Recommended)".
 2. *Harness CLI*: the model family's own CLI first, marked "(Recommended)",
    then `pi`, then the installed CLIs and shell aliases that run the model,
-   found with `command -v` and `zsh -ic alias` against the `HARNESS-CLIS.md`
+   found with `command -v` and `zsh -ic alias` against the `references/HARNESS-CLIS.md`
    rows and its alias table; at most four. The dialog cannot make these
    options depend on the first answer, so each option names the model it
    would run (`codex: gpt-6-astra`), and a harness option that names a
@@ -137,10 +137,10 @@ downgrades silently, and its session log records no error), a permission
 dialog (`mux get` shows `blocked`), which nobody will answer, or the read
 failing because the pane's agent is gone. An agent-mode advisor has no
 screen: its tells are `mux get` showing `error`, `blocked` or `gone`. Stop it by the recipe under *Stop
-the advisor*, and re-create it on the next eligible row of `MODELS.md` that an
+the advisor*, and re-create it on the next eligible row of `references/MODELS.md` that an
 installed harness can launch;
 when the harness's own login is what ran out, launch through its alias row in
-`HARNESS-CLIS.md`; when the row shares your family, say so in the handoff so
+`references/HARNESS-CLIS.md`; when the row shares your family, say so in the handoff so
 it spot-checks your claims against the code. After re-creating, wait 20 s and
 read once more before ending the turn, so a replacement that also died falls
 through. Never ask: the user may be away. Report the swap in one line quoting
@@ -166,7 +166,7 @@ agent in your cwd.
 mux create <advisor-name> <kind> [--env KEY=VALUE]... [--prompt "<handoff>"] -- <native arguments>   # → {"id", "state"}
 ```
 
-`<kind>` and `<native arguments>` are the CLI's row in `HARNESS-CLIS.md`,
+`<kind>` and `<native arguments>` are the CLI's row in `references/HARNESS-CLIS.md`,
 with `<model-id>` and `<effort>` filled in; a row that needs environment
 passes it as `--env KEY=VALUE`. In `tmux` mode `<kind>` is the command that
 starts the CLI. `create` splits the pane, plants the watchdog
@@ -199,7 +199,7 @@ mux prompt "$advisor" "<handoff>"
 ```
 
 > Read <skill-dir>/ADVISOR.md and follow it. Your mux command is
-> `python3 <skill-dir>/mux.py`, typed in full each time. You are the
+> `python3 <skill-dir>/scripts/mux.py`, typed in full each time. You are the
 > read-only leaf advisor for worker <worker-name-or-pane-id>: hand every change
 > to the worker, and never create or consult another advisor. Goal: <one line>.
 > The user's own words: <verbatim quotes, or none>. Spec: <path-or-issue, or

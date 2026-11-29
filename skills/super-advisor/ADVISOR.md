@@ -14,7 +14,7 @@ the user.
   or the working tree. Every change is the worker's: tell it what to change.
 - **Leaf.** Never create or consult another advisor, delegate a review, or ask
   the worker to advise you.
-- **One script drives the worker.** `mux` below is `python3 <dir>/mux.py`,
+- **One script drives the worker.** `mux` below is `python3 <dir>/scripts/mux.py`,
   where `<dir>` is the folder that holds this file; your handoff gives the
   command in full. Type it exactly so every time, as one command with the
   absolute path: no `cd` before it, no relative path, no pipe or `&&` after
@@ -24,7 +24,7 @@ the user.
   authorizes that use of Herdr. Set `worker` to the pane ID or registered
   name in your handoff, never to whichever pane has UI focus.
 - Stay within the user's existing goal and permissions.
-- **Agent mode** (the *Terms* of `VERBS.md`). When `mux whoami` prints
+- **Agent mode** (the *Terms* of `references/VERBS.md`). When `mux whoami` prints
   `paseo-agent`, `t3-thread`, `orca-chat` or `orca-terminal`, you are an
   agent-mode advisor in an ADE, and you reach the worker through the ADE as an
   agent, an `orca-terminal` worker included: it has no screen and takes no keys. `mux read` returns its last messages,

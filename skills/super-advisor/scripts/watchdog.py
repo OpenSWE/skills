@@ -19,7 +19,7 @@ from pathlib import Path
 import mux
 
 LOG = Path.home() / "Library/Logs/super-advisor.log"
-SKILL = Path(__file__).absolute().with_name("ADVISOR.md")   # beside this file, wherever the skill is installed
+SKILL = Path(__file__).absolute().parent.parent / "ADVISOR.md"   # the skill root, one level above scripts/, wherever the skill is installed
 MAX_BLOCKS, WINDOW_S, GRACE_S, START_S = 8, 3600, 10, 300
 REASON = (f"Re-read {SKILL} first, then resume. Your loop has not met its end condition, "
           "so this turn may not end: start the next pass from `mux.py get` and continue.")

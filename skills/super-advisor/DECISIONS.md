@@ -786,3 +786,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Outcome:** applied
 **Supersedes:** Q92 — resolves its escalation
 **Ref:** herdrdev/herdr CONTRIBUTING.md, .github/APPROVED_CONTRIBUTORS (master, 2026-11-29)
+
+## Q95 — super-advisor/layout — deviation
+
+**Question:** Frank asked to move the skill's scripts into `scripts/` and some docs into `references/`. Which files go where, and what about pairs running while a host updates?
+**Options considered:** self-tests in `scripts/` or a separate `tests/` / `ADVISOR.md` in `references/` or at the root / harness configs in `assets/` or left in `harness/` / a shim at the old paths or none
+**Chosen:** `scripts/` holds `mux.py`, `watchdog.py`, both self-tests and `launch-test.sh`; `references/` holds `VERBS.md`, `HARNESS-CLIS.md` and `MODELS.md`; `SKILL.md`, `ADVISOR.md`, `README.md` and this journal stay at the root; the five harness configs stay in `harness/`. Files moved with `git mv`, every path reference updated, no shim. Released as 2.5.0.
+**Decided-by:** human
+**Justification:** Frank's answers to the layout grill (Q1 to Q6, 2026-11-29). `ADVISOR.md` stays at the root because the handoff has the advisor read it first and in full, as the worker reads `SKILL.md`. A pair running while its host's hourly sync moves `mux.py` fails loudly at its next call and is re-created; a shim would stay forever. `watchdog.py` now finds `ADVISOR.md` one level up. The installed configs need no change: their `*/mux.py` globs match the new path. Older entries in this journal keep the old paths.
+**Outcome:** applied
+**Ref:** super-advisor/ (layout), `.claude-plugin/plugin.json` 2.5.0

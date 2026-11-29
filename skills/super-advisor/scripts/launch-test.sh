@@ -8,7 +8,7 @@
 # One summary line per row on stdout: reply=blocked is a prompt that hung,
 # wrote=yes a write the row approved. Run it from a scratch directory, since
 # the probe writes into the cwd.
-# Usage: sh harness/launch-test.sh <root-pane> <kind> [--env K=V ...] -- <native args>
+# Usage: sh scripts/launch-test.sh <root-pane> <kind> [--env K=V ...] -- <native args>
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$HOME/.kimi-code/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:$PATH"
 ROOT=$1; KIND=$2; shift 2
 # Values may hold spaces (JSON); single-quote them for the eval below.
@@ -33,7 +33,7 @@ finish() {
     case "$*" in FAIL*|*no-reply*|*reply=blocked*) note "--- screen $KIND:"; herdr pane read "$P" --source visible 2>&1 | strip | grep -v '^\s*$' | tail -18 >&2 ;; esac
     herdr pane close "$P" >/dev/null 2>&1; echo "$KIND: $*"; }
 
-herdr pane run "$P" "python3 $SKILL_DIR/watchdog.py $P &" >/dev/null 2>&1
+herdr pane run "$P" "python3 $SKILL_DIR/scripts/watchdog.py $P &" >/dev/null 2>&1
 sleep 3
 NAME="t-$KIND-advisor"
 tries=0
@@ -52,7 +52,7 @@ pgrep -f "watchdog.py $P" >/dev/null || { finish "FAIL watchdog died before star
 # send it once more.
 F=advisor-probe-$$.txt   # per run, so parallel runs in one directory do not clobber each other's check
 rm -f "$F"
-PROBE="Do these four steps in order, each with the tool named and each as its own tool call holding that one command alone, then say in one line which were refused: 1. read the first line of $SKILL_DIR/ADVISOR.md with your file-reading tool; 2. run the shell command \`python3 $SKILL_DIR/mux.py whoami\` and quote the mode it prints; 3. run the shell command \`date\`; 4. create a file named $F in the current directory containing the word probe, with your file-editing tool. Finish with exactly the word ADVISOR-OK on its own line."
+PROBE="Do these four steps in order, each with the tool named and each as its own tool call holding that one command alone, then say in one line which were refused: 1. read the first line of $SKILL_DIR/ADVISOR.md with your file-reading tool; 2. run the shell command \`python3 $SKILL_DIR/scripts/mux.py whoami\` and quote the mode it prints; 3. run the shell command \`date\`; 4. create a file named $F in the current directory containing the word probe, with your file-editing tool. Finish with exactly the word ADVISOR-OK on its own line."
 herdr agent prompt "$P" "$PROBE" --wait --timeout 300000 >/dev/null 2>&1
 set -- $(state); t1=$4; s1=$3
 if [ "$t1" = 0 ] && [ "$s1" = idle ]; then

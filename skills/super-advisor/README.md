@@ -7,7 +7,7 @@ It runs in two kinds of tool. In a **terminal multiplexer** (tmux, [Herdr](https
 both halves are panes in **terminal mode**: the advisor reads the worker's screen and types. In an
 **ADE**, an agentic development environment (Paseo, Orca, T3 Code), the advisor is in **agent mode**:
 it sends messages and reads replies, and the worker may be in either mode, except that a Paseo
-terminal worker is refused. [`VERBS.md`](VERBS.md) defines the terms and holds the map and each
+terminal worker is refused. [`references/VERBS.md`](references/VERBS.md) defines the terms and holds the map and each
 mode's gate.
 Until 2.0.0 this skill was named `herdr-advisor`.
 
@@ -36,7 +36,7 @@ npx skills add OpenSWE/skills --skill super-advisor
 ### Any install path works
 
 The watchdog's launch line, the advisor's handoff prompt and five harness rows name files by
-`<skill-dir>`, the folder that holds `SKILL.md`, and `watchdog.py` finds `ADVISOR.md` beside itself.
+`<skill-dir>`, the folder that holds `SKILL.md`, and `scripts/watchdog.py` finds `ADVISOR.md` one level above itself.
 So the skill runs wherever it lands: `~/.agents/skills/super-advisor/` from `npx skills add`, a
 folder under `~/.claude/plugins/` from the plugin, or a git clone you `agent-sync adopt`.
 
@@ -48,7 +48,7 @@ folder under `~/.claude/plugins/` from the plugin, or a git clone you `agent-syn
 | The `herdr` skill | A **separate** skill this one reads before operating on agents: `npx skills add herdrdev/herdr`. Not bundled here. |
 | `python3` | The shared script, the watchdog and their self-tests. Standard library only — no packages to install. |
 | macOS | Only for the watchdog log at `~/Library/Logs/super-advisor.log`. Everything else is portable. |
-| A second CLI, logged in | The advisor runs in its own harness. 16 CLIs are mapped in `HARNESS-CLIS.md`. |
+| A second CLI, logged in | The advisor runs in its own harness. 16 CLIs are mapped in `references/HARNESS-CLIS.md`. |
 
 ## What's in it
 
@@ -58,34 +58,34 @@ All in this folder:
 |---|---|---|
 | `SKILL.md` | the **worker** | Choose the advisor, create it, hand off, stop the pair. |
 | `ADVISOR.md` | the **advisor** | Read-only rules, the ping-pong loop and its state, the AFK and next-task stages, next-task sources, end conditions. |
-| `MODELS.md` | worker | 29 models ranked by DeepSWE v1.1 Pass@1, plus who is eligible to advise whom. |
-| `HARNESS-CLIS.md` | worker | 16 coding-agent CLIs: Herdr `kind`, effort rung, exact launch arguments, and per-CLI gaps. |
-| `mux.py` | — | The shared layer: nine verbs (`whoami`, `create`, `get`, `wait`, `read`, `prompt`, `keys`, `stop`, `notify`) that both manuals and the watchdog call, translated per tool. |
-| `VERBS.md` | — | The map of nine verbs by seven modes, and each mode's gate. |
-| `watchdog.py` | — | Keeps the advisor's loop alive from *outside* its harness: re-prompts any turn that ends while the pane still holds an advisor name. 8 blocks/hour cap; exits when the name is cleared. |
-| `watchdog_selftest.py` | — | 8 offline scenarios against a fake `herdr` on `PATH`. No Herdr needed. |
-| `mux_selftest.py` | — | Mode detection, and the Herdr, tmux, Paseo agent, T3 thread and Orca translations against a fake runner. |
-| `harness/` | — | Per-CLI read-only permission configs (Devin, Kimi, Kiro, oh-my-pi, OpenCode) and `launch-test.sh`. |
+| `references/MODELS.md` | worker | 29 models ranked by DeepSWE v1.1 Pass@1, plus who is eligible to advise whom. |
+| `references/HARNESS-CLIS.md` | worker | 16 coding-agent CLIs: Herdr `kind`, effort rung, exact launch arguments, and per-CLI gaps. |
+| `scripts/mux.py` | — | The shared layer: nine verbs (`whoami`, `create`, `get`, `wait`, `read`, `prompt`, `keys`, `stop`, `notify`) that both manuals and the watchdog call, translated per tool. |
+| `references/VERBS.md` | — | The map of nine verbs by seven modes, and each mode's gate. |
+| `scripts/watchdog.py` | — | Keeps the advisor's loop alive from *outside* its harness: re-prompts any turn that ends while the pane still holds an advisor name. 8 blocks/hour cap; exits when the name is cleared. |
+| `scripts/watchdog_selftest.py` | — | 8 offline scenarios against a fake `herdr` on `PATH`. No Herdr needed. |
+| `scripts/mux_selftest.py` | — | Mode detection, and the Herdr, tmux, Paseo agent, T3 thread and Orca translations against a fake runner. |
+| `harness/` | — | Per-CLI read-only permission configs (Devin, Kimi, Kiro, oh-my-pi, OpenCode). `scripts/launch-test.sh` launches a row live. |
 
 ## Testing
 
 Offline, no Herdr required — this is the regression gate:
 
 ```sh
-cd skills/super-advisor && python3 watchdog_selftest.py && python3 mux_selftest.py   # prints: ok, twice
+cd skills/super-advisor/scripts && python3 watchdog_selftest.py && python3 mux_selftest.py   # prints: ok, twice
 ```
 
 The first takes the path to `watchdog.py` as an optional argument, defaulting to the current directory.
 
-Live, one `HARNESS-CLIS.md` row end to end (needs a running Herdr session and that CLI logged in) —
+Live, one `references/HARNESS-CLIS.md` row end to end (needs a running Herdr session and that CLI logged in) —
 it splits a pane, plants the watchdog, starts the agent, verifies a re-prompt, clears the name,
 verifies the watchdog exits, then closes the pane:
 
 ```sh
-sh harness/launch-test.sh <root-pane> <kind> [--env K=V ...] -- <native args>
+sh scripts/launch-test.sh <root-pane> <kind> [--env K=V ...] -- <native args>
 ```
 
-A row in `HARNESS-CLIS.md` without a `†` is one this has passed.
+A row in `references/HARNESS-CLIS.md` without a `†` is one this has passed.
 
 ## Why the rules are what they are
 
