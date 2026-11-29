@@ -12,7 +12,9 @@
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$HOME/.kimi-code/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:$PATH"
 ROOT=$1; KIND=$2; shift 2
 # Values may hold spaces (JSON); single-quote them for the eval below.
-ENVS=""; while [ "$1" != "--" ]; do ENVS="$ENVS $1 '$2'"; shift 2; done; shift
+ENVS=""; while [ "$1" != "--" ]; do
+    [ $# -ge 3 ] && [ "$1" = --env ] || { echo "usage: launch-test.sh <root-pane> <kind> [--env K=V ...] -- <native args>" >&2; exit 2; }
+    ENVS="$ENVS $1 '$2'"; shift 2; done; shift
 LOG=$HOME/Library/Logs/super-advisor.log
 SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd)
 strip() { sed 's/\x1b\][^\x07]*\x07//g'; }

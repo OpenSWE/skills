@@ -725,3 +725,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** The manual already said to send `what's next` there; Codex wrote its own pong instead, and the sentence names exactly what it wrote. With it, two Codex pairs ran at the same time, one in T3 Code and one in Paseo, and each answered the question, probed with `what's next` and sent `stop the advisor`; the T3 worker also interrupted and archived its advisor. Every Codex fault found (Q86, Q87, this one) now has a fix that a live run passed, so a Claude-first exception would trade the cross-family check for a risk the runs no longer show.
 **Outcome:** applied
 **Ref:** super-advisor/ADVISOR.md (Next-task sources, 4), `.claude-plugin/plugin.json` 2.4.4
+
+## Q89 — super-advisor/cline-qoder-rows — deviation
+
+**Question:** Frank asked to launch the last two rows marked `§`, Cline and Qoder. Qoder still answers 403 with its pricing page, and Cline's saved Cline-account login has expired. How are the rows tested?
+**Options considered:** add Cline to the fleet's gateway policy (class 1, a `cline-origin` wrapper on every host) / sign in to Cline in a browser / test from an isolated Cline data folder pointed at the gateway
+**Chosen:** The isolated folder: `cline auth --data-dir /tmp/… -p openai-compatible` with the gateway's URL and key, then the launch test with the row's flags plus `--data-dir`. Cline 3.0.76 was installed with npm. Qoder stays `§`: a top-up is a payment on Frank's account. The launch test also gains a usage check, because an `--env` given as two words made its argument loop spin forever.
+**Decided-by:** agent
+**Justification:** The row's question is whether `mux.py` runs and the loop holds, not which provider answers; the folder leaves Frank's Cline settings untouched and was deleted after, with the key it held. The fleet policy is a separate change nobody asked for. Result: reply, re-prompt and end all passed; `CLINE_COMMAND_PERMISSIONS` did not refuse `date`, so the shell is open, and the row records it.
+**Outcome:** applied
+**Ref:** super-advisor/HARNESS-CLIS.md (Cline row, `§` note, Gaps), super-advisor/harness/launch-test.sh (usage check), `.claude-plugin/plugin.json` 2.4.5

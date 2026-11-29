@@ -24,8 +24,7 @@ paragraph. `†` marks a row not yet launched from this skill (copilot: no
 working login on the reference host); the launch is `harness/launch-test.sh`,
 one live row per run. `‡` marks a top rung the CLI's docs do not state. `§`
 marks a row whose `mux.py` allow rule, added with the shared script, has not
-passed a launch: Cline was not installed on the reference host, and Qoder's
-account was out of credit.
+passed a launch: Qoder's account was out of credit.
 
 The launch recipe is in `SKILL.md`; a row supplies its `<kind>` and `<native
 arguments>`. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
@@ -35,7 +34,7 @@ arguments>`. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
 | [Amp](https://ampcode.com/docs/cli) | `amp` | mode | `--mode <mode>` |
 | [Antigravity](https://antigravity.google/docs/cli/overview/) | `agy` | `high` | `--dangerously-skip-permissions --effort <effort> --model <model-id>` |
 | [Claude Code](https://code.claude.com/docs/en/overview) | `claude` | `max` | `--permission-mode dontAsk --disallowedTools Edit,Write,NotebookEdit --allowedTools "Bash(herdr:*) Bash(python3 <skill-dir>/mux.py:*) Read Grep Glob WebSearch WebFetch" --effort <effort> --model '<model-id>' --strict-mcp-config` |
-| [Cline](https://cline.bot/cli) § | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/mux.py *"]}'` in the pane's environment |
+| [Cline](https://cline.bot/cli) | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/mux.py *"]}'` in the pane's environment |
 | [Codex](https://github.com/openai/codex) | `codex` | `max` | `-a never -c default_permissions="super-advisor" -c 'permissions.super-advisor.extends=":read-only"' -c 'permissions.super-advisor.network.enabled=true' -c "permissions.super-advisor.network.unix_sockets={\"$HERDR_SOCKET_PATH\"=\"allow\"}" -c 'shell_environment_policy.set.HERDR_ENV="1"' -c 'shell_environment_policy.set.TERM_PROGRAM="herdr"' -c "shell_environment_policy.set.HERDR_SOCKET_PATH=\"$HERDR_SOCKET_PATH\"" --search -c "projects={\"<repo-root>\"={trust_level=\"trusted\"}}" -c model_reasoning_effort=<effort> -m <model-id>` plus one `-c mcp_servers.<name>.enabled=false` per server in `~/.codex/config.toml` (see below) |
 | [Copilot](https://github.com/features/copilot/cli) † | `copilot` | `max` | `--allow-all-tools --deny-tool write --deny-tool memory --excluded-tools task --no-ask-user --disable-builtin-mcps --reasoning-effort <effort> --model <model-id>` |
 | [Cursor](https://cursor.com/cli) | `cursor` | id | `--mode=ask -f --trust --model <model-id>` |
@@ -164,7 +163,11 @@ started there.
   outside read, both commands and the write ran unprompted in an untrusted
   directory with `allowNonWorkspaceAccess` off, and no diff review held the
   write.
-- **Cline** cannot refuse writes; `--auto-approve true` approves them.
+- **Cline**'s shell is open as well as its writes on 3.0.76: under
+  `--auto-approve true` the `CLINE_COMMAND_PERMISSIONS` rule let `date` run,
+  and the write ran too. `mux.py` runs, so the row works as an advisor
+  (launched 2026-11-29 through the gateway, `-P openai-compatible`, from an
+  isolated `--data-dir`, since the host's Cline account login had expired).
 - **Copilot** cannot confine the shell to `herdr`: a deny rule beats every
   allow, so the shell is open (`--allow-all-tools`) and only writes are denied.
 - **Cursor**'s shell is open: `-f` force-allows every command, and without
