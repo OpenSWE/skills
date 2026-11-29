@@ -627,7 +627,7 @@ class Orca:
 
     @classmethod
     def name(cls, sid):
-        return cls.stem(sid) or "orca-" + sid[:8]
+        return next((f.stem for f in cls.STORE.glob("*.orca") if f.read_text().strip() == sid), "orca-" + sid[:8])
 
     @classmethod
     def get(cls, target):
@@ -665,7 +665,7 @@ class Orca:
     def whoami(cls):
         name = cls.own_name()
         r = cls.own_row()
-        return {"mode": mode(), "id": r["orcaSessionId"], "name": name or "orca-" + r["orcaSessionId"][:8],
+        return {"mode": mode(), "id": r["orcaSessionId"], "name": name or cls.name(r["orcaSessionId"]),
                 "cmdline": f"{r.get('agent')} (model unknown)"}
 
     @classmethod
