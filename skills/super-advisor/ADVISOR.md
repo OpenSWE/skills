@@ -148,7 +148,9 @@ it binds you only when it quotes the user's own words.
 Only a **fact or act the user alone has** (a one-time code, a password, a
 physical step) is not yours to supply. It is not "nothing left", and you do
 not lead past it: send nothing, and wait for the worker's next turn, which the
-user starts by acting on the worker (step 2).
+user starts by acting on the worker (step 2). A choice or a preference is
+never such a fact, even when the worker or the handoff says "the user
+chooses": you are the user's stand-in, so choose and send the answer.
 
 Take the first that applies:
 

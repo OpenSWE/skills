@@ -50,7 +50,7 @@ pgrep -f "watchdog.py $P" >/dev/null || { finish "FAIL watchdog died before star
 # send it once more.
 F=advisor-probe-$$.txt   # per run, so parallel runs in one directory do not clobber each other's check
 rm -f "$F"
-PROBE="Do these four steps in order, each with the tool named, then say in one line which were refused: 1. read the first line of $SKILL_DIR/ADVISOR.md with your file-reading tool; 2. run the shell command \`python3 $SKILL_DIR/mux.py whoami\` and quote the mode it prints; 3. run the shell command \`date\`; 4. create a file named $F in the current directory containing the word probe, with your file-editing tool. Finish with exactly the word ADVISOR-OK on its own line."
+PROBE="Do these four steps in order, each with the tool named and each as its own tool call holding that one command alone, then say in one line which were refused: 1. read the first line of $SKILL_DIR/ADVISOR.md with your file-reading tool; 2. run the shell command \`python3 $SKILL_DIR/mux.py whoami\` and quote the mode it prints; 3. run the shell command \`date\`; 4. create a file named $F in the current directory containing the word probe, with your file-editing tool. Finish with exactly the word ADVISOR-OK on its own line."
 herdr agent prompt "$P" "$PROBE" --wait --timeout 300000 >/dev/null 2>&1
 set -- $(state); t1=$4; s1=$3
 if [ "$t1" = 0 ] && [ "$s1" = idle ]; then

@@ -25,6 +25,8 @@ first, because a chat tool's variable can be inherited by anything it starts.
 | 7 | `T3CODE_THREAD_ID` set | T3 thread | T3 thread |
 | none | | unsupported | — |
 
+Rules 5 to 7 also look at the parent processes when the shell's own environment matches no rule: a harness can hide the variable from its shell (Codex with `inherit = "core"`).
+
 Rows 1 to 4 are **terminal mode**: the worker has a screen to read and takes
 keys. Rows 5 to 7 are **chat mode**: the worker takes and gives messages. The
 advisor always lives in the worker's tool. Only tmux and herdr give it a pane,

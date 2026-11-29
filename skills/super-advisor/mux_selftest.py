@@ -25,6 +25,11 @@ for env, want in [
 ]:
     assert mux.mode(env) == want, (env, mux.mode(env), want)
 assert "paseo-terminal" in mux.REASONS and "paseo-terminal" not in mux.BACKENDS   # detected, and refused with its reason
+# A harness that hides the id from its shell: the nearest parent process that has one supplies it.
+envs = {5: "zsh -c x HOME=/h", 4: "codex app-server HOME=/h PASEO_AGENT_ID=abc-1 TERM=x", 3: "paseo T3CODE_THREAD_ID=far"}
+assert mux.chat_ids(lambda p: envs.get(p, ""), 6, lambda p: p - 1) == {"PASEO_AGENT_ID": "abc-1"}
+assert mux.chat_ids(lambda p: "a=b\0ORCA_AGENT_SESSION_ID=s9\0c=d", 3, lambda p: p - 1) == {"ORCA_AGENT_SESSION_ID": "s9"}   # Linux /proc form
+assert mux.chat_ids(lambda p: "NOT_PASEO_AGENT_ID=x", 6, lambda p: p - 1) == {}
 
 # 2. The Herdr translation. `run` is replaced: it records the command and serves the next reply.
 calls, replies = [], []

@@ -22,6 +22,7 @@ error code; the exit status is 0 only on ok.
 import argparse
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -53,6 +54,39 @@ def mode(env=os.environ):
     if env.get("T3CODE_THREAD_ID"):
         return "t3-thread"
     return ""
+
+
+CHAT_IDS = ("PASEO_AGENT_ID", "ORCA_AGENT_SESSION_ID", "T3CODE_THREAD_ID")
+
+
+def chat_ids(environ_of, pid, parent_of):
+    """The chat tool's id from the nearest parent process that has one, as {name: value}.
+
+    A harness can hide the variable from its own shell (Codex with `inherit = "core"`) while the
+    harness process still has it. environ_of(pid) is that process's environment as text.
+    """
+    for _ in range(8):
+        pid = parent_of(pid)
+        if pid <= 1:
+            break
+        found = dict(re.findall(r"(?:^|[\s\0])(%s)=([^\s\0]+)" % "|".join(CHAT_IDS), environ_of(pid)))
+        if found:
+            return found
+    return {}
+
+
+def proc_environ(pid):
+    try:
+        return Path(f"/proc/{pid}/environ").read_text(errors="replace")   # Linux
+    except OSError:
+        return run("ps", "eww", "-o", "command=", "-p", str(pid))[1]      # macOS
+
+
+def proc_parent(pid):
+    try:
+        return int(run("ps", "-o", "ppid=", "-p", str(pid))[1].strip())
+    except ValueError:
+        return 0
 
 
 def run(*args):
@@ -673,6 +707,9 @@ REASONS = {"paseo-terminal": "a Paseo terminal reports no agent state to the CLI
 
 def backend():
     m = mode()
+    if not m:
+        os.environ.update(chat_ids(proc_environ, os.getpid(), proc_parent))
+        m = mode()
     if m not in BACKENDS:
         sys.exit(f"super-advisor: not supported here: {REASONS[m]}" if m in REASONS else
                  f"super-advisor: {m} is not supported yet" if m else

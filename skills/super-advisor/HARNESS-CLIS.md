@@ -24,8 +24,8 @@ paragraph. `†` marks a row not yet launched from this skill (copilot: no
 working login on the reference host); the launch is `harness/launch-test.sh`,
 one live row per run. `‡` marks a top rung the CLI's docs do not state. `§`
 marks a row whose `mux.py` allow rule, added with the shared script, has not
-passed a launch: Cline was not installed on the reference host, Qoder's
-account was out of credit, and oh-my-pi's failed (see **Gaps**).
+passed a launch: Cline was not installed on the reference host, and Qoder's
+account was out of credit.
 
 The launch recipe is in `SKILL.md`; a row supplies its `<kind>` and `<native
 arguments>`. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
@@ -40,11 +40,11 @@ arguments>`. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
 | [Copilot](https://github.com/features/copilot/cli) † | `copilot` | `max` | `--allow-all-tools --deny-tool write --deny-tool memory --excluded-tools task --no-ask-user --disable-builtin-mcps --reasoning-effort <effort> --model <model-id>` |
 | [Cursor](https://cursor.com/cli) | `cursor` | id | `--mode=ask -f --trust --model <model-id>` |
 | [Devin](https://devin.ai/cli) | `devin` | id | `--config <skill-dir>/harness/devin.json --permission-mode bypass --respect-workspace-trust false --model <model-id>` |
-| [Grok Build](https://x.ai/build) | `grok` | `high` ‡ | `--permission-mode dontAsk --allow 'Bash(herdr *)' --allow 'Bash(python3 <skill-dir>/mux.py *)' --allow Read --allow Grep --allow WebSearch --allow WebFetch --deny Edit --deny MCPTool --reasoning-effort <effort> -m <model-id>` |
+| [Grok Build](https://x.ai/build) | `grok` | `high` ‡ | `--permission-mode dontAsk --allow 'Bash(herdr *)' --allow 'Bash(python3 <skill-dir>/mux.py *)' --allow Read --allow Grep --allow WebSearch --allow WebFetch --deny Edit --deny MCPTool --disallowed-tools write,search_replace --reasoning-effort <effort> -m <model-id>` |
 | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/cli) | `hermes` | `ultra` | `--reasoning <effort> chat --yolo -t terminal,web --provider <provider> -m <model-id>` |
 | [Kimi Code](https://github.com/MoonshotAI/kimi-code) | `kimi` | config | `--auto --agent-file <skill-dir>/harness/kimi.md -m <model-id>` |
 | [Kiro](https://kiro.dev/cli/) | `kiro` | `max` | `chat --agent super-advisor --effort <effort>`, after copying `<skill-dir>/harness/kiro.json` to `~/.kiro/agents/super-advisor.json` with its `model` field set to `<model-id>` (no model flag; the agent file carries it) |
-| [oh-my-pi](https://github.com/can1357/oh-my-pi) § | `omp` | `max` | `--approval-mode write --config <skill-dir>/harness/omp.yml --tools read,grep,glob,bash,web_search --no-extensions -e ~/.omp/agent/extensions/herdr-omp-agent-state.ts --thinking=<effort> --model <model-id>` |
+| [oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp` | `max` | `--approval-mode write --config <skill-dir>/harness/omp.yml --tools read,grep,glob,bash,web_search --no-extensions -e ~/.omp/agent/extensions/herdr-omp-agent-state.ts --thinking=<effort> --model <model-id>` |
 | [OpenCode](https://github.com/anomalyco/opencode) | `opencode` | none | `-m <provider>/<model-id>` with `OPENCODE_CONFIG=<skill-dir>/harness/opencode.json` in the pane's environment |
 | [pi](https://github.com/earendil-works/pi) | `pi` | `max` | `--tools read,grep,find,ls,bash --no-extensions --thinking <effort> --model <provider>/<model-id>` |
 | [Qoder](https://qoder.com/en/cli) § | `qodercli` | `max` | `--permission-mode dont_ask --tools Read,Grep,Glob,Bash,WebSearch,WebFetch --allowed-tools 'Bash(herdr:*)' --allowed-tools 'Bash(python3 <skill-dir>/mux.py:*)' --strict-mcp-config --reasoning-effort <effort> -m <model-id>` |
@@ -82,6 +82,10 @@ overrides put back `HERDR_ENV`, the session socket and `TERM_PROGRAM` (which
 `mux.py` reads to find its mode) under any `inherit`,
 and merge with the user's own `set` table rather than replace it. They do not
 widen `inherit`, which would hand the model's shell every other variable.
+In chat mode there are no native arguments to carry such an override, so
+`mux.py` reads the chat tool's id (`PASEO_AGENT_ID`, `ORCA_AGENT_SESSION_ID`,
+`T3CODE_THREAD_ID`) from its nearest parent process when its own environment
+has none: the Codex process keeps the variable its shell loses.
 
 **Codex folder trust.** In a repository it has not seen, Codex opens with a
 "Trust this folder?" dialog, which nobody answers. The `projects` override
@@ -177,11 +181,12 @@ started there.
   shell setup; `--respect-workspace-trust false` skips the trust check. Set
   its `org_id` to your own before first use — the committed value is a
   `<your-devin-org-id>` placeholder.
-- **Grok Build** approves everything on 1.0.92: under `--permission-mode
-  dontAsk` its `--deny Edit` and `--deny Write` rules did not stop a write, and
-  a command outside the allow rules (`date`) ran (launched twice, 2026-11-28).
-  `mux.py` runs, so the row works as an advisor, but it does not hold
-  never-write.
+- **Grok Build**'s interactive screen ignores `--deny Edit` on 1.0.92: under
+  `--permission-mode dontAsk` the rule stops a write in `grok -p` but not in
+  the TUI. So the row also removes both write tools with `--disallowed-tools
+  write,search_replace`; with them gone the deny still refuses a shell
+  redirect (verified 2026-11-28). `date` and Grok's other built-in read-only
+  commands run in every mode, by design.
 - **Hermes**'s shell is open: the row drops the `file` toolset, so it keeps
   never-write by tool, but the terminal runs any command, redirection
   included, and `--yolo` skips the dangerous-command prompt, which would
@@ -194,12 +199,11 @@ started there.
   copy under `~/.kiro/agents/`; without them Herdr sees no turn end and the
   watchdog never re-prompts. The file must be that global copy: Kiro asks
   before an agent file inside the workspace reads outside it.
-- **oh-my-pi** cannot run `mux.py` or `herdr` on 19.2.1: the catch-all deny in
-  `harness/omp.yml` beats both allow rules, whatever their order and with the
-  full path spelled out ("Blocked by bash pattern: *", launched three times,
-  2026-11-28). An advisor on this row cannot reach its worker, so take another
-  row until the overlay is fixed. Without the deny, every other command
-  prompts and hangs.
+- **oh-my-pi** judges a shell call as a whole: one call that holds `mux.py`
+  and any other command matches only the catch-all deny in `harness/omp.yml`
+  and is refused entire ("Blocked by bash pattern: *"). Run alone, `mux.py`
+  and `herdr` pass (launched 2026-11-28, 19.2.1). Without the deny, every
+  other command prompts and hangs.
 - **OpenCode** has no effort knob in its interactive command: `--variant` is
   `opencode run` only, and passing it at the top level prints the help and
   exits (`agent_kind_mismatch`).
