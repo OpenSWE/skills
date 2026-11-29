@@ -199,6 +199,11 @@ mux prompt "$advisor" "<handoff>"
 > none>. Decisions made: <one line each>. Done: <finished work>. Open todos:
 > <numbered>. <Your first question, if you have one.>
 
+The advisor answers for the user, so never mark a question, choice or
+preference in the handoff as the user's to make or tell the advisor not to
+answer it. Only a fact or act the user alone has (a code, a password, a
+physical step) is the user's.
+
 This summary of your session is the advisor's first state. The advisor
 replies to it only when it carries a question. Quote the user verbatim: a rule you
 wrote into a plan is your framing, and the advisor reads it as such. Name the

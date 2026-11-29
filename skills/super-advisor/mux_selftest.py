@@ -30,6 +30,11 @@ envs = {5: "zsh -c x HOME=/h", 4: "codex app-server HOME=/h PASEO_AGENT_ID=abc-1
 assert mux.chat_ids(lambda p: envs.get(p, ""), 6, lambda p: p - 1) == {"PASEO_AGENT_ID": "abc-1"}
 assert mux.chat_ids(lambda p: "a=b\0ORCA_AGENT_SESSION_ID=s9\0c=d", 3, lambda p: p - 1) == {"ORCA_AGENT_SESSION_ID": "s9"}   # Linux /proc form
 assert mux.chat_ids(lambda p: "NOT_PASEO_AGENT_ID=x", 6, lambda p: p - 1) == {}
+# A T3 thread with no id of its own: the one running *-advisor thread in the project is the caller.
+rows = [{"threadId": "w", "status": "running", "title": "w"}, {"threadId": "a", "status": "running", "title": "w-advisor"},
+        {"threadId": "b", "status": "completed", "title": "x-advisor"}]
+assert mux.t3_self(rows) == "a"
+assert mux.t3_self(rows + [{"threadId": "c", "status": "running", "title": "y-advisor"}]) == ""   # two: cannot tell
 
 # 2. The Herdr translation. `run` is replaced: it records the command and serves the next reply.
 calls, replies = [], []

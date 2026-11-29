@@ -25,7 +25,7 @@ first, because a chat tool's variable can be inherited by anything it starts.
 | 7 | `T3CODE_THREAD_ID` set | T3 thread | T3 thread |
 | none | | unsupported | — |
 
-Rules 5 to 7 also look at the parent processes when the shell's own environment matches no rule: a harness can hide the variable from its shell (Codex with `inherit = "core"`).
+Rules 5 to 7 also look at the parent processes when the shell's own environment matches no rule: a harness can hide the variable from its shell (Codex with `inherit = "core"`). T3 sets `T3CODE_THREAD_ID` for its Claude driver only, so a T3 thread on another driver, which has only `T3CODE_CLI_PATH`, is taken to be the one running thread in its project titled `*-advisor` that the pair has not stopped.
 
 Rows 1 to 4 are **terminal mode**: the worker has a screen to read and takes
 keys. Rows 5 to 7 are **chat mode**: the worker takes and gives messages. The

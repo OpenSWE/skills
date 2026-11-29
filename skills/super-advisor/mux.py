@@ -705,11 +705,28 @@ BACKENDS = {"herdr": Herdr, "tmux": Tmux, "paseo-agent": PaseoAgent, "t3-thread"
 REASONS = {"paseo-terminal": "a Paseo terminal reports no agent state to the CLI; start the worker as a Paseo agent"}
 
 
+def t3_self(rows):
+    """A T3 thread's own id when T3 gave it none (it sets T3CODE_THREAD_ID for its Claude driver only).
+    shortcut: the caller is taken to be the one running thread titled *-advisor in this project; with
+    two such advisors in one project it cannot tell, and returns "". Upgrade when T3 sets the id."""
+    ids = [r["threadId"] for r in rows if isinstance(r, dict) and r.get("status") in T3Thread.WORKING
+           and str(r.get("title", "")).endswith("-advisor") and not T3Thread.marker(r["threadId"]).exists()]
+    return ids[0] if len(ids) == 1 else ""
+
+
 def backend():
     m = mode()
     if not m:
         os.environ.update(chat_ids(proc_environ, os.getpid(), proc_parent))
         m = mode()
+    if not m and os.environ.get("T3CODE_CLI_PATH"):
+        try:
+            me = t3_self(json.loads(T3Thread.t3("list", "--json")[1]))
+        except ValueError:
+            me = ""
+        if me:
+            os.environ["T3CODE_THREAD_ID"] = me
+            m = mode()
     if m not in BACKENDS:
         sys.exit(f"super-advisor: not supported here: {REASONS[m]}" if m in REASONS else
                  f"super-advisor: {m} is not supported yet" if m else
