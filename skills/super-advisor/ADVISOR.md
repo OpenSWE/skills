@@ -29,8 +29,8 @@ the user.
   agent-mode advisor in an ADE, and you reach the worker through the ADE as an
   agent, an `orca-terminal` worker included: it has no screen and takes no keys. `mux read` returns its last messages,
   `--ansi` changes nothing, and `mux keys` prints `unsupported`. So there is
-  no prompt suggestion and no draft in an input box: *Decide* step 3 and
-  next-task source 1 never apply, and you compose every text yourself.
+  no prompt suggestion and no draft in an input box: the suggestion rule
+  under *Decide* never applies, and you send every text yourself.
   `blocked` means a pending permission request. Your text reaches the worker
   as a user turn; sent during a running turn, it waits for that turn to end.
   Paseo marks a message with its sender: the watchdog's re-prompt reaches you
@@ -161,6 +161,11 @@ relays an actual instruction from the user that withholds that choice. "Ask
 the user X" in the user's own words routes X to you, the user's stand-in; it
 is not such an instruction.
 
+A prompt suggestion in the worker's box is not yet an answer or a task: it is
+Claude Code's guess at the user's reply, and carries nothing you do not know.
+Decide by the steps below whatever the box holds, and compare only when you
+send.
+
 Take the first that applies:
 
 1. **The worker is `blocked` or `unknown`.** Never send keys into a dialog; a
@@ -171,23 +176,9 @@ Take the first that applies:
    guess at the user's reply, not a fact: accepting it tells the worker a step
    happened that did not. Leave the box as it is and wait for the worker's next
    turn.
-3. **Its input box holds a prompt suggestion.** Accept it, by source 1 below,
-   instead of composing anything: an answer, a doubt and the probe are
-   composed only on a turn that ends with an empty box. On a question the
-   accepted suggestion is the answer, so skip the pick and record its text
-   under Decisions in the state. One exception: a suggestion to stop you
-   (`stop the advisor` or the like) is taken only at the end condition in
-   next-task step 2, and until then whatever you would send on an empty box,
-   the probe included, is typed over it. A second exception: a status-only
-   prompt (`any progress?`, `status?` or the like) that already returned no
-   result yet while work or a monitor remains pending is not sent again, as
-   your own text or by accepting the same suggestion. Leave the box as it is
-   and wait with `mux wait` for a new result, question or relevant state
-   change, resending no work. An accepted suggestion is sent work.
-   Anything else you have to say — a correction to the record, a caveat, a
-   constraint — rides the prompt after the acceptance, never one composed in
-   its place: restating the suggestion invites the worker to re-plan it wider
-   than it asked.
+3. **It says it waits on its own running work** (a monitor, a build, a job it
+   started) and has not ended its task. Send nothing, and wait with `mux wait`
+   for a new result, question or state change.
 4. **The ping ends on a question for the user: the AFK stage.** Todos in the
    same ping go into the state.
 5. **Otherwise: the next-task stage.** An offer to proceed on a word ("Say go
@@ -199,9 +190,45 @@ Whatever you send goes through one command:
 mux prompt "$worker" "<text>" --wait --timeout 590000
 ```
 
+**A suggestion in the box.** Before you send, read the box
+(`mux read "$worker" --ansi`). When the worker is Claude Code and the box holds
+only dim ghost text, screen it, then compare it with your text:
+
+- **Screens.** Never accept a suggestion that either decline above covers,
+  that stops you before the end condition (*Ending*), or that reports or
+  supplies what only the user has (step 2, where you send nothing at all).
+- **Compare by meaning, not words.** It agrees with your text when it gives the
+  same answers or the same task. If it agrees, accept it instead of sending
+  your text. If it differs, or a screen refuses it, send your text: `mux
+  prompt` types it over the suggestion. Anything more you have to say (a
+  correction, a caveat, a constraint) rides the next prompt, never one sent in
+  the accepted suggestion's place: restating it invites the worker to re-plan
+  wider than it asked.
+
+To accept a suggestion, take it and check the result:
+
+```bash
+mux keys "$worker" right
+mux read "$worker" --ansi
+```
+
+It must now be editable input, no longer dim, with no user draft mixed in.
+Record the current turn, submit, and watch the new turn start:
+
+```bash
+mux get "$worker"
+mux keys "$worker" enter
+mux wait "$worker" --until working --until blocked --timeout 10000
+```
+
+`keys` confirms delivery, not execution. If `working` was never observed,
+confirm a newer completed turn with `mux get`; with neither, inspect the UI
+without resending or advancing. Then start the next pass. An accepted
+suggestion is sent work, and its text is recorded as your decision.
+
 ## AFK stage
 
-The box is empty, so the answers are yours. The worker numbers its questions
+The answers are yours, whatever the box holds. The worker numbers its questions
 and gives each its pick with a reason.
 
 1. **Pick first.** Decide every question from the goal and the state before
@@ -210,14 +237,14 @@ and gives each its pick with a reason.
 2. **Build the pong**, one line per question: `Q1: <answer>`. Where your
    answer differs from the worker's pick, add your reason on that line. Your
    answer stands, and the worker verifies it.
-3. **Send it**, and record each answer under Decisions in the state.
+3. **Send it** (*A suggestion in the box* above), and record each answer under Decisions in the state.
 
 A doubt that survived your spot-check joins the open todos. A sent pong is
 sent work.
 
 ## Next-task stage
 
-The box is empty. Take the first that applies:
+Take the first that applies, whatever the box holds:
 
 1. **A doubt survived your spot-check.** It is the next task.
 2. **A flat "nothing left", with no named task, while the state holds no open
@@ -225,48 +252,19 @@ The box is empty. Take the first that applies:
    also ends in a flat "nothing left", end, as *Ending* below says. Any turn
    in which you sent work resets the count. Keep the probe bare, because a
    leading prompt invites the worker to invent work. While the state holds an
-   open todo, "nothing left" is no end: send the todos by source 3.
+   open todo, "nothing left" is no end: send the todos by source 2.
 3. **Otherwise send the next task**, from the first source below that applies.
 
 ## Next-task sources
 
-1. **Prompt suggestion.** The worker is Claude Code and its input box holds
-   only dim ghost text. Dimness is this source's trigger, not grounds to refuse
-   it. Read it while still dim, for the two declines above, for a stop, and
-   for a fact or act the user alone has, and nothing else: a suggestion that
-   either decline covers is not accepted, and your decline is the next
-   prompt, typed over it; a suggestion to stop you waits
-   for the end condition (*Decide* step 3), and a repeated status-only
-   suggestion is not accepted (*Decide* step 3); a suggestion that reports or
-   supplies what only the user has is left untouched (*Decide* step 2).
-   Otherwise accept the suggestion and check it:
-
-   ```bash
-   mux keys "$worker" right
-   mux read "$worker" --ansi
-   ```
-
-   It must now be editable input, no longer dim, with no user draft mixed in.
-   Record the current turn, submit, and watch the new turn start:
-
-   ```bash
-   mux get "$worker"
-   mux keys "$worker" enter
-   mux wait "$worker" --until working --until blocked --timeout 10000
-   ```
-
-   `keys` confirms delivery, not execution. If `working` was never
-   observed, confirm a newer completed turn with `mux get`; with neither,
-   inspect the UI without resending or advancing. Then start the next pass.
-   No suggestion: next source.
-2. **Literal invitation.** The worker offers to proceed on a word ("Say go and
+1. **Literal invitation.** The worker offers to proceed on a word ("Say go and
    I'll ..."). Send exactly that word and nothing else, since restating the
    task invites it to re-plan. An offer between alternatives is a question:
    answer it.
-3. **Open todos.** From the state's open todos, select the tasks that can be
+2. **Open todos.** From the state's open todos, select the tasks that can be
    done together, by number or by name ("do 1, 2 and 3"), never alternatives
    it wants chosen between.
-4. **Nothing to go on.** Send `what's next`. Never tell the worker to wait
+3. **Nothing to go on.** Send `what's next`. Never tell the worker to wait
    for the user, to keep the pair up or that no work is left: you are the
    user, and only the double "nothing left" of *Ending* ends the work.
 
@@ -276,8 +274,8 @@ Two ends only: the double "nothing left" above, or a message from the user in
 your own pane telling you to stop. You never end yourself, since you are
 read-only: the worker ends you on a `stop the advisor` prompt, clearing your
 name, sending Esc and closing your pane. Both ends send that prompt the same
-way. When the worker's box holds a suggestion to stop you, accept it by source
-1; otherwise send the literal `stop the advisor`. Then start the next pass as
+way: send the literal `stop the advisor` (*A suggestion in the box*: a
+suggestion to stop you agrees with it, so you accept it). Then start the next pass as
 usual, with no closing line: nobody reads your pane, and the worker's stop
 cuts the pass short. Neither the accepted suggestion nor the sent words are
 sent work for the probe's count, so a worker turn that ends without stopping you

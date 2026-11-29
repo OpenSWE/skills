@@ -796,3 +796,14 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** Frank's answers to the layout grill (Q1 to Q6, 2026-11-29). `ADVISOR.md` stays at the root because the handoff has the advisor read it first and in full, as the worker reads `SKILL.md`. A pair running while its host's hourly sync moves `mux.py` fails loudly at its next call and is re-created; a shim would stay forever. `watchdog.py` now finds `ADVISOR.md` one level up. The installed configs need no change: their `*/mux.py` globs match the new path. Older entries in this journal keep the old paths.
 **Outcome:** applied
 **Ref:** super-advisor/ (layout), `.claude-plugin/plugin.json` 2.5.0
+
+## Q96 — super-advisor/suggestion-compare — deviation
+
+**Question:** Frank asked that the advisor stop accepting a prompt suggestion as given, since Claude Code's ghost text adds no information: the advisor should form its own text and use it whenever the two differ. He also asked to remove the "any progress" text. What changes?
+**Options considered:** never accept a suggestion / compose first and accept only a suggestion that agrees in meaning; and, for the repeated-status guard, remove it with a general waiting rule in its place / remove it with nothing in its place / keep it without the example words
+**Chosen:** Compose first, in both the AFK and the next-task stage, whatever the box holds; at send time, screen the suggestion (unnamed spending or destruction, a stop before the end condition, what only the user has), then accept it only when it agrees in meaning with the advisor's text, and otherwise type the advisor's text over it. The comparison and Q52's acceptance recipe now sit under *Whatever you send*; the suggestion is no longer a *Decide* step or next-task source 1. The Q91 guard is gone, and *Decide* step 3 is now a general rule: a worker that says it waits on its own running work gets nothing until a new result, question or state change.
+**Decided-by:** human
+**Justification:** Frank's answers to the grill (Q1 to Q7, 2026-11-29), all as recommended. Q73's own record named the cost this removes: after a numbered batch with picks the ghost text tends to agree with the worker, so the stronger model hardly answered on a Claude Code worker. Accepting on agreement keeps the cheaper send and the worker's own wording when nothing would change. The waiting rule keeps Q91's behavior without naming status prompts.
+**Outcome:** applied
+**Ref:** super-advisor/ADVISOR.md (Decide, Whatever you send, AFK stage, Next-task stage and sources, Ending), `.claude-plugin/plugin.json` 2.6.0
+**Supersedes:** Q73 — whole; Q52 — only its claim that a suggestion beats a composed answer, its acceptance recipe stands; Q91 — the guard is replaced by the general waiting rule
