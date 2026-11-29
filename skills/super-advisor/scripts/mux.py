@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""super-advisor's shared layer: nine verbs, one translation per tool.
+"""super-advisor's shared layer: ten verbs, one translation per tool.
 
 SKILL.md, ADVISOR.md and watchdog.py call only this file, so each tool's
 commands are written once. VERBS.md maps every verb to every mode.
 
     mux.py whoami                                  → {"mode", "id", "name", "cmdline"}
+    mux.py name                                    (the caller's registered name; an empty line when it has none)
     mux.py create <name> <kind> [--env K=V]... [--prompt TEXT] -- <native args>   → {"id", "state"}
     mux.py get <target>                            → {"name", "state", "turn", "provenance"}
     mux.py wait <target> [--until STATE]... [--timeout MS]
@@ -122,13 +123,19 @@ class Herdr:
         return cls.CODES.get(code, code)
 
     @classmethod
+    def own_name(cls):
+        return parse(run("herdr", "agent", "get", os.environ.get("HERDR_PANE_ID", ""))[1]).get(
+            "result", {}).get("agent", {}).get("name") or ""
+
+    @classmethod
     def whoami(cls):
+        name = cls.own_name()
         pane = os.environ.get("HERDR_PANE_ID", "")
         a = parse(run("herdr", "agent", "get", pane)[1]).get("result", {}).get("agent", {})
         info = parse(run("herdr", "pane", "process-info", "--pane", pane)[1]).get("result", {}).get("process_info", {})
         mine = [p["cmdline"] for p in info.get("foreground_processes", [])
                 if p.get("cmdline") and os.path.basename(p.get("argv0") or "") == a.get("agent")]
-        return {"mode": "herdr", "id": pane, "name": a.get("name") or derived("herdr", pane), "cmdline": mine[0] if mine else "unknown"}
+        return {"mode": "herdr", "id": pane, "name": name or derived("herdr", pane), "cmdline": mine[0] if mine else "unknown"}
 
     @classmethod
     def get(cls, target):
@@ -240,15 +247,20 @@ class Tmux:
         return {"name": name, "state": state, "turn": turn or -1, "provenance": None, "id": pane}
 
     @classmethod
-    def whoami(cls):
-        pane = os.environ.get("TMUX_PANE", "")
-        g = cls.get(pane)
+    def own_name(cls):
+        g = cls.get(os.environ.get("TMUX_PANE", ""))
         if g["state"] in ("unknown", "gone"):
             sys.exit(cls.UNSUPPORTED)
+        return g["name"]
+
+    @classmethod
+    def whoami(cls):
+        name = cls.own_name()
+        pane = os.environ.get("TMUX_PANE", "")
         tty = run("tmux", "display-message", "-p", "-t", pane, "#{pane_tty}")[1].strip()
         fg = [l.split(None, 1)[1] for l in run("ps", "-t", tty, "-o", "stat=,args=")[1].splitlines()
               if "+" in l.split(None, 1)[0] and len(l.split(None, 1)) == 2]
-        return {"mode": "tmux", "id": pane, "name": g["name"] or derived("tmux", pane), "cmdline": fg[0] if fg else "unknown"}
+        return {"mode": "tmux", "id": pane, "name": name or derived("tmux", pane), "cmdline": fg[0] if fg else "unknown"}
 
     @classmethod
     def wait(cls, target, until=(), timeout=None):
@@ -371,11 +383,17 @@ class PaseoAgent:
         return {"name": a.get("Name") or "", "state": state, "turn": old["turn"] or -1, "provenance": None, "id": a["Id"]}
 
     @classmethod
-    def whoami(cls):
+    def own_name(cls):
         a = cls.inspect(os.environ.get("PASEO_AGENT_ID", ""))
         if not a:
             sys.exit("super-advisor: not supported here: Paseo does not know this agent")
-        return {"mode": "paseo-agent", "id": a["Id"], "name": a.get("Name") or derived("paseo", a["Id"][:8]),
+        return a.get("Name") or ""
+
+    @classmethod
+    def whoami(cls):
+        name = cls.own_name()
+        a = cls.inspect(os.environ.get("PASEO_AGENT_ID", ""))
+        return {"mode": "paseo-agent", "id": a["Id"], "name": name or derived("paseo", a["Id"][:8]),
                 "cmdline": f"{a.get('Provider')}/{a.get('Model')} thinking={a.get('Thinking')} mode={a.get('Mode')}"}
 
     @classmethod
@@ -489,11 +507,17 @@ class T3Thread:
                 "id": t["threadId"]}
 
     @classmethod
-    def whoami(cls):
+    def own_name(cls):
         t = cls.show(os.environ.get("T3CODE_THREAD_ID", ""))
         if not t:
             sys.exit("super-advisor: not supported here: the T3 server does not know this thread")
-        return {"mode": "t3-thread", "id": t["threadId"], "name": t.get("title") or derived("t3", t["threadId"][:8]),
+        return t.get("title") or ""
+
+    @classmethod
+    def whoami(cls):
+        name = cls.own_name()
+        t = cls.show(os.environ.get("T3CODE_THREAD_ID", ""))
+        return {"mode": "t3-thread", "id": t["threadId"], "name": name or derived("t3", t["threadId"][:8]),
                 "cmdline": f"{t.get('providerInstanceId')}/{t.get('model')} runtime={t.get('runtimeMode')}"}
 
     @classmethod
@@ -597,8 +621,13 @@ class Orca:
         return {} if r and (cls.STORE / (r["orcaSessionId"] + ".stopped")).exists() else r
 
     @classmethod
+    def stem(cls, sid):
+        """The pair name whose .orca file holds this session id; "" when there is none."""
+        return next((f.stem for f in cls.STORE.glob("*.orca") if f.read_text().strip() == sid), "")
+
+    @classmethod
     def name(cls, sid):
-        return next((f.stem for f in cls.STORE.glob("*.orca") if f.read_text().strip() == sid), "orca-" + sid[:8])
+        return cls.stem(sid) or "orca-" + sid[:8]
 
     @classmethod
     def get(cls, target):
@@ -621,12 +650,22 @@ class Orca:
                 "id": r["orcaSessionId"]}
 
     @classmethod
-    def whoami(cls):
+    def own_row(cls):
         me = cls.me()
         r = next((r for r in cls.rows() if me in (r.get("orcaSessionId"), r.get("paneKey"))), None)
         if not r:   # a terminal agent is listed only after its first report to Orca
             sys.exit("super-advisor: not supported here: Orca does not list this agent yet; end one turn and retry")
-        return {"mode": mode(), "id": r["orcaSessionId"], "name": cls.name(r["orcaSessionId"]),
+        return r
+
+    @classmethod
+    def own_name(cls):
+        return cls.stem(cls.own_row()["orcaSessionId"])
+
+    @classmethod
+    def whoami(cls):
+        name = cls.own_name()
+        r = cls.own_row()
+        return {"mode": mode(), "id": r["orcaSessionId"], "name": name or "orca-" + r["orcaSessionId"][:8],
                 "cmdline": f"{r.get('agent')} (model unknown)"}
 
     @classmethod
@@ -745,6 +784,7 @@ def main(argv):
     p = argparse.ArgumentParser(prog="mux.py")
     sub = p.add_subparsers(dest="verb", required=True)
     sub.add_parser("whoami")
+    sub.add_parser("name")
     c = sub.add_parser("create")
     c.add_argument("name"), c.add_argument("kind"), c.add_argument("--env", action="append", default=[])
     c.add_argument("--prompt")
@@ -766,6 +806,8 @@ def main(argv):
     b = backend()
     if a.verb == "whoami":
         out = b.whoami()
+    elif a.verb == "name":
+        out = b.own_name()
     elif a.verb == "create":
         if getattr(b, "CHAT", False):   # a chat starts on its first prompt
             out = b.create(a.name, a.kind, a.env, native, a.prompt)
@@ -788,7 +830,7 @@ def main(argv):
     else:
         out = b.notify(a.title, a.body)
     print(json.dumps(out) if isinstance(out, dict) else out)
-    return 0 if isinstance(out, dict) and "error" not in out or out == "ok" or a.verb == "read" else 1
+    return 0 if isinstance(out, dict) and "error" not in out or out == "ok" or a.verb in ("read", "name") else 1
 
 
 if __name__ == "__main__":

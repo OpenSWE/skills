@@ -1,8 +1,8 @@
 # Verbs and modes
 
 `mux.py` is the one script that `SKILL.md`, `ADVISOR.md` and `watchdog.py`
-call. It has nine verbs and translates each to the tool the worker runs in.
-This file is the map: the terms, how the mode is found, and the nine verbs in
+call. It has ten verbs and translates each to the tool the worker runs in.
+This file is the map: the terms, how the mode is found, and the ten verbs in
 each mode.
 
 ## Terms
@@ -71,6 +71,7 @@ agent-mode advisor's watchdog is a detached process that the worker starts.
 | Verb | Purpose | Called by |
 |---|---|---|
 | `whoami` | Detect the mode. Print the caller's own id, its name, and its command line or model. An unnamed caller gets `<tool>-<id>` as its name. | worker |
+| `name` | Print the caller's own registered name on one line, or an empty line when it has none; `whoami` derives its `<tool>-<id>` name from that empty answer. | worker |
 | `create` | Make the advisor under the name `<worker>-advisor`, start its watchdog, launch the chosen model, print the advisor's id. | worker |
 | `get` | Print one target's name, state (`working`, `idle`, `done`, `blocked`, `unknown`, `gone`), turn number and prompt provenance. | advisor, watchdog |
 | `wait` | Block until the target settles, or until a named state, with a timeout. | advisor, watchdog |
@@ -90,6 +91,7 @@ cells name both halves.
 | Verb | `tmux` | `herdr` | `paseo-terminal` | `orca-terminal` |
 |---|---|---|---|---|
 | `whoami` | `$TMUX_PANE`; model from own process args | `$HERDR_PANE_ID` + `agent get`; command line from `pane process-info` | `$PASEO_TERMINAL_ID`; model from own process args | the `orca agent list --json` row whose `paneKey` is `$ORCA_PANE_KEY`; listed only after the agent's first turn; model unknown |
+| `name` | `#{@name}` of `$TMUX_PANE`; refused as `whoami` is without program status | `agent get $HERDR_PANE_ID` → `result.agent.name` | none (gate failed) | the stem of the `.orca` file that holds its own session id; none, so empty, for a worker |
 | `create` | `split-window -h -d -c "$PWD"`, `set-option -p @name`, then `send-keys` the watchdog and the CLI | `pane split`, `pane run` the watchdog, `agent start` | as `paseo-agent` | as `orca-chat` |
 | `get` | `list-panes -a -F '#{pane_id} #{@name} #{pane_program_state} …'`; the turn is counted in the pane options `@mux_state` and `@mux_turn` | `agent get` | worker: **none** (gate failed). Advisor: as `paseo-agent` | as `orca-chat`, for both halves |
 | `wait` | poll `get` | `agent wait` | worker: poll `get`. Advisor: as `paseo-agent` | poll `get` every 2 s |
@@ -104,6 +106,7 @@ cells name both halves.
 | Verb | `paseo-agent` | `orca-chat` | `t3-thread` |
 |---|---|---|---|
 | `whoami` | `$PASEO_AGENT_ID`; model from `paseo inspect --json` | `$ORCA_AGENT_SESSION_ID`; the name is `orca-<first 8 of the id>`; model unknown | `$T3CODE_THREAD_ID`; provider instance and model from `t3 thread show --json` |
+| `name` | `paseo inspect $PASEO_AGENT_ID --json` → `Name` | the stem of the `.orca` file that holds `$ORCA_AGENT_SESSION_ID`; empty for a worker | `t3 thread show $T3CODE_THREAD_ID --json` → `thread.title` |
 | `create` | `paseo run --no-wait --title <w>-advisor --provider <p>/<model> --mode <no-prompt mode> --thinking <e> --cwd "$PWD" "<handoff>"`, then the watchdog as a detached process | `orca agent launch --agent <id> --model <m> --effort <e> --surface chat --prompt "<handoff>"`; the id goes into the file `~/.cache/super-advisor/<w>-advisor.orca`, since Orca cannot name a chat; then the watchdog as a detached process | `t3 thread start <cwd> "<handoff>" --title <w>-advisor --provider <instance> --model <slug>`, then the watchdog as a detached process |
 | `get` | `paseo inspect <id> --json` (`Status`, `PendingPermissions`); a turn is counted when a settled agent's `LastUsage` has changed | `orca agent list --json` (`working`; `blocked` and `waiting` read as blocked; `done` reads as idle); a turn is counted when a settled agent's `updatedAt` has changed | `t3 thread show <id> --json` (`status`, `activeRunId`, `pendingRequestCount`); the turn is `runCount`, less the run still active |
 | `wait` | poll `get` every 2 s | poll `get` every 2 s | poll `get` every 2 s |

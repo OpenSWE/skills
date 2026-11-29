@@ -827,3 +827,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** Frank's answers to the grill (Q1 to Q4, 2026-11-29), all as recommended. An id-derived name is stable for the pane's or session's life and unique, and Orca's backend had already proved the pattern. A registered name is kept because it reads better; the accepted cost is Herdr name expiry, after which a named worker's `whoami` prints the derived name and a live-pair check misses an advisor created under the old one.
 **Outcome:** applied
 **Ref:** super-advisor/scripts/mux.py (`derived`, four `whoami`), scripts/mux_selftest.py, SKILL.md (Name, tmux), references/VERBS.md (`whoami`), `.claude-plugin/plugin.json` 2.6.2
+
+## Q99 — super-advisor/name-verb — deviation
+
+**Question:** Frank asked for a `mux.py` command that prints the current worker's name by each tool's own lookup, and for `whoami` to reuse it. What does it print for an unnamed worker, and how does `whoami` keep its derived name?
+**Options considered:** verb `name` / `myname` / `whoami --name`; for an unnamed worker, print the derived `<tool>-<id>` / print an empty line; a per-backend `own_name()` that `whoami` calls, one extra CLI call / a shared self-record lookup; refusals in `own_name()` / in `whoami` only
+**Chosen:** A tenth verb, `mux.py name`. It prints the registered name on one line, or an empty line with exit 0 when there is none, and exits 1 with `whoami`'s "not supported here" refusals, which now live in each backend's `own_name()`. Lookups: Herdr `agent get $HERDR_PANE_ID` → `result.agent.name`; tmux `@name` of `$TMUX_PANE`; Paseo `inspect` → `Name`; T3 `thread show` → `thread.title`; Orca the stem of the `.orca` file that holds its own session id (`Orca.stem`). `whoami` takes `own_name()` and, on an empty answer, derives `<tool>-<id>` as Q98 set it (Orca: `orca-<first 8>`), so its output is unchanged.
+**Decided-by:** human
+**Justification:** Frank's answers to the grill (Q1 to Q10, 2026-11-29), all as recommended except Q3: "No, print empty", and "the name command prints empty when there is no name, and the whoami gets to know there is no name and then it drives a name". An empty answer lets a caller tell an unregistered name from a derived one. The extra CLI call per `whoami` is accepted: `whoami` runs about once per pair.
+**Outcome:** applied
+**Ref:** super-advisor/scripts/mux.py (`own_name` ×5, `Orca.stem`, `Orca.own_row`, `main`), scripts/mux_selftest.py, SKILL.md, README.md, references/VERBS.md (`name` rows), `.claude-plugin/plugin.json` 2.7.0

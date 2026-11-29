@@ -37,7 +37,7 @@ drives the worker.
 **One script drives the pair.** `mux` below is `python3 <skill-dir>/scripts/mux.py`,
 where `<skill-dir>` is the absolute path of the folder that holds this file:
 `~/.agents/skills/super-advisor` after `npx skills add`, a folder under
-`~/.claude/plugins/` for the Claude Code plugin. Its nine verbs are the same
+`~/.claude/plugins/` for the Claude Code plugin. Its ten verbs are the same
 in every mode, and `references/VERBS.md` maps each to each tool. Its *Terms* section
 defines the words this file uses: terminal multiplexer, ADE, terminal mode
 and agent mode. Start with:

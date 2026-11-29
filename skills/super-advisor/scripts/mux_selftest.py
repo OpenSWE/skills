@@ -240,20 +240,54 @@ assert X.ended()
 # An unnamed worker: whoami derives its name from its id, so the advisor is always <name>-advisor.
 assert [mux.derived(t, i) for t, i in [("herdr", "w8S:p2"), ("tmux", "%12"), ("paseo", "4a074d57"), ("t3", "0017a257")]] == \
     ["herdr-w8s-p2", "tmux-12", "paseo-4a074d57", "t3-0017a257"]
+# `name` prints only the registered name, "" when there is none; whoami derives one from that "".
 os.environ["HERDR_PANE_ID"] = "w8S:p2"
-replies[:] = [ok({"agent": "claude", "agent_status": "idle"}), (0, "{}")]
+unnamed = ok({"agent": "claude", "agent_status": "idle"})
+replies[:] = [unnamed]
+assert mux.Herdr.own_name() == ""
+replies[:] = [unnamed, unnamed, (0, "{}")]
 assert mux.Herdr.whoami()["name"] == "herdr-w8s-p2"
-replies[:] = [ok({"name": "kept", "agent": "claude"}), (0, "{}")]
+replies[:] = [ok({"name": "kept", "agent": "claude"})]
+assert mux.Herdr.own_name() == "kept"
+replies[:] = [ok({"name": "kept", "agent": "claude"})] * 2 + [(0, "{}")]
 assert mux.Herdr.whoami()["name"] == "kept"                                   # a registered name is kept
 os.environ["TMUX_PANE"] = "%12"
 tg, mux.Tmux.get = mux.Tmux.get, classmethod(lambda cls, t: {"name": "", "state": "idle"})
-assert mux.Tmux.whoami()["name"] == "tmux-12"
+assert mux.Tmux.own_name() == "" and mux.Tmux.whoami()["name"] == "tmux-12"
+mux.Tmux.get = classmethod(lambda cls, t: {"name": "w", "state": "idle"})
+assert mux.Tmux.own_name() == "w"
+mux.Tmux.get = classmethod(lambda cls, t: {"name": "w", "state": "unknown"})
+try:
+    mux.Tmux.own_name(); assert False
+except SystemExit as e:
+    assert e.code == mux.Tmux.UNSUPPORTED                                      # the refusal lives in own_name
 mux.Tmux.get = tg
 pi, mux.PaseoAgent.inspect = mux.PaseoAgent.inspect, classmethod(lambda cls, i: {"Id": "4a074d57-9f", "Name": ""})
-assert mux.PaseoAgent.whoami()["name"] == "paseo-4a074d57"
+assert mux.PaseoAgent.own_name() == "" and mux.PaseoAgent.whoami()["name"] == "paseo-4a074d57"
+mux.PaseoAgent.inspect = classmethod(lambda cls, i: {"Id": "4a074d57-9f", "Name": "w"})
+assert mux.PaseoAgent.own_name() == "w"
 mux.PaseoAgent.inspect = pi
 ts, mux.T3Thread.show = mux.T3Thread.show, classmethod(lambda cls, i: {"threadId": "0017a257-9f", "title": ""})
-assert mux.T3Thread.whoami()["name"] == "t3-0017a257"
+assert mux.T3Thread.own_name() == "" and mux.T3Thread.whoami()["name"] == "t3-0017a257"
+mux.T3Thread.show = classmethod(lambda cls, i: {"threadId": "0017a257-9f", "title": "w"})
+assert mux.T3Thread.own_name() == "w"
 mux.T3Thread.show = ts
+os.environ["ORCA_AGENT_SESSION_ID"] = "cccccccc-3"                           # no .orca file holds the worker's id
+replies[:] = [agents(adv, wrk)]
+assert mux.Orca.own_name() == ""
+replies[:] = [agents(adv, wrk)] * 2
+assert mux.Orca.whoami()["name"] == "orca-cccccccc"
+(X.STORE / "w-advisor.orca").write_text("cccccccc-3")
+replies[:] = [agents(adv, wrk)]
+assert mux.Orca.own_name() == "w-advisor"
+# the verb: one line, exit 0 even when empty
+import contextlib, io
+mb, mux.backend = mux.backend, lambda: mux.Tmux
+tg, mux.Tmux.get = mux.Tmux.get, classmethod(lambda cls, t: {"name": "", "state": "idle"})
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    assert mux.main(["name"]) == 0
+assert buf.getvalue() == "\n", buf.getvalue()
+mux.Tmux.get, mux.backend = tg, mb
 
 print("ok")
