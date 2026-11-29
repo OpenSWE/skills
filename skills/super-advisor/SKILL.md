@@ -1,7 +1,7 @@
 ---
 name: super-advisor
 description: >-
-  Pair a worker agent with one advisor, a stronger model that answers questions on the user's behalf to unblock the worker and leads it to its next task, by accepting its prompt suggestion or sending it text: a worker "still waiting on your go" gets `go`. Invoked by the user (`/super-advisor`), and by you in one case only, before the first step of the work and whatever the plan's size, when a grilling session has ended with its frontier empty, the user's confirmation has you execute the plan now, no advisor pair is live, and the confirmation did not decline one.
+  Pair a worker agent, in a terminal multiplexer (tmux, Herdr) or an ADE (Paseo, Orca, T3 Code), with one advisor, a stronger model that answers questions on the user's behalf to unblock the worker and leads it to its next task, by accepting its prompt suggestion or sending it text: a worker "still waiting on your go" gets `go`. Invoked by the user (`/super-advisor`), and by you in one case only, before the first step of the work and whatever the plan's size, when a grilling session has ended with its frontier empty, the user's confirmation has you execute the plan now, no advisor pair is live, and the confirmation did not decline one.
 ---
 
 # Super advisor
@@ -38,14 +38,17 @@ drives the worker.
 where `<skill-dir>` is the absolute path of the folder that holds this file:
 `~/.agents/skills/super-advisor` after `npx skills add`, a folder under
 `~/.claude/plugins/` for the Claude Code plugin. Its nine verbs are the same
-in every mode, and `VERBS.md` maps each to each tool. Start with:
+in every mode, and `VERBS.md` maps each to each tool. Its *Terms* section
+defines the words this file uses: terminal multiplexer, ADE, terminal mode
+and agent mode. Start with:
 
 ```bash
 mux whoami     # → {"mode", "id", "name", "cmdline"}
 ```
 
-`mode` is where you run: `herdr`, `tmux`, `paseo-agent`, `t3-thread`,
-`orca-chat` or `orca-terminal`. When `whoami` prints `not supported`, tell the
+`mode` is where you run. Terminal mode: `herdr`, `tmux` or `orca-terminal`.
+Agent mode: `paseo-agent`, `orca-chat` or `t3-thread`. A `paseo-terminal`
+worker is refused. When `whoami` prints `not supported`, tell the
 user and stop; on the grill trigger, say so in one line and proceed alone, as
 when no eligible model or CLI is installed or the advisor's model is at its
 quota. A trigger never stalls the work. In `herdr` mode, read
@@ -59,21 +62,24 @@ its agent reports to tmux. So tmux must have `pane_program_state` (newer than
 chooser offers only those three, by the *tmux* section of `HARNESS-CLIS.md`.
 tmux has no agent registry, so you have no name: choose a descriptive base.
 
-**Chat mode** (`paseo-agent`, `t3-thread`): you and the advisor are Paseo
-agents or T3 threads, with no pane, no screen and no keys. Three things
-change. The chooser asks one
-question, the model: `<kind>` is `provider/model` from `paseo provider ls` and
-`paseo provider models <provider>`, and `HARNESS-CLIS.md` does not apply. The
-native arguments are `paseo run` flags: `--mode <id>` with the provider's
-no-prompt mode (`bypassPermissions` for claude, `full-access` for codex) and
-`--thinking <id>`. And a chat starts on its first prompt, so the handoff goes
-into `create` as `--prompt "<handoff>"`, with no `mux prompt` after it. The
-advisor's watchdog runs detached, and you watch the advisor in Paseo's own
-view. Paseo marks each message with its sender, so the advisor's texts reach
-you as messages from the agent `<your-name>-advisor`, not as the user's.
-They are the user's answers all the same: act on them as this file says, and
-do not ask the user to confirm them. A Paseo *terminal* is not supported:
-Paseo shows no agent state for it, so start the worker as a Paseo agent.
+**In an ADE the advisor is in agent mode**, whatever your own mode: a Paseo
+agent, an Orca chat or a T3 thread, with no pane, no screen and no keys.
+Three things change. The chooser asks one question, the model, and
+`HARNESS-CLIS.md` does not apply. An agent starts on its first prompt, so
+the handoff goes into `create` as `--prompt "<handoff>"`, with no `mux
+prompt` after it. And the advisor's watchdog runs detached; you watch the
+advisor in the ADE's own view. Each ADE then differs as follows.
+
+In `paseo-agent` mode `<kind>` is `provider/model` from `paseo provider ls`
+and `paseo provider models <provider>`. The native arguments are `paseo run`
+flags: `--mode <id>` with the provider's no-prompt mode (`bypassPermissions`
+for claude, `full-access` for codex) and `--thinking <id>`. Paseo marks each
+message with its sender, so the advisor's texts reach you as messages from
+the agent `<your-name>-advisor`, not as the user's. They are the user's
+answers all the same: act on them as this file says, and do not ask the user
+to confirm them. A `paseo-terminal` worker is not supported: the Paseo CLI
+exposes no terminal-agent state, though Paseo itself tracks it, so start the
+worker as a Paseo agent.
 
 In `t3-thread` mode `<kind>` is `<provider-instance>/<model-slug>`
 (`claudeAgent/claude-opus-5-5`; your own pair is in `whoami`'s `cmdline`),
@@ -129,8 +135,8 @@ Four tells, one remedy: a line beginning `You've hit your` and ending in
 limit), a status line naming a model other than the one you launched (Codex
 downgrades silently, and its session log records no error), a permission
 dialog (`mux get` shows `blocked`), which nobody will answer, or the read
-failing because the pane's agent is gone. In chat mode there is no screen:
-the tells are `mux get` showing `error`, `blocked` or `gone`. Stop it by the recipe under *Stop
+failing because the pane's agent is gone. An agent-mode advisor has no
+screen: its tells are `mux get` showing `error`, `blocked` or `gone`. Stop it by the recipe under *Stop
 the advisor*, and re-create it on the next eligible row of `MODELS.md` that an
 installed harness can launch;
 when the harness's own login is what ran out, launch through its alias row in
@@ -150,10 +156,11 @@ collisions, and choose a descriptive base if you are unnamed.
 
 **Reuse** your existing advisor after checking its identity, model, workspace,
 tab, and working directory (in `herdr` mode, `herdr pane process-info --pane
-<id>` shows its command line). Otherwise **create** one to your right, in the
-same tab and cwd. This workflow splits right even when the Herdr skill would
-split down, opens no new tab or workspace, and leaves the user's focus where
-it is.
+<id>` shows its command line). Otherwise **create** one. In a terminal
+multiplexer it goes to your right, in the same tab and cwd: this workflow
+splits right even when the Herdr skill would split down, opens no new tab or
+workspace, and leaves the user's focus where it is. In an ADE it is a new
+agent in your cwd.
 
 ```bash
 mux create <advisor-name> <kind> [--env KEY=VALUE]... [--prompt "<handoff>"] -- <native arguments>   # → {"id", "state"}
@@ -197,12 +204,15 @@ mux prompt "$advisor" "<handoff>"
 > to the worker, and never create or consult another advisor. Goal: <one line>.
 > The user's own words: <verbatim quotes, or none>. Spec: <path-or-issue, or
 > none>. Decisions made: <one line each>. Done: <finished work>. Open todos:
-> <numbered>. <Your first question, if you have one.>
+> <numbered>. Every choice and preference in this work is yours to make for
+> the user. <Your first question, if you have one.>
 
 The advisor answers for the user, so never mark a question, choice or
 preference in the handoff as the user's to make or tell the advisor not to
 answer it. Only a fact or act the user alone has (a code, a password, a
-physical step) is the user's.
+physical step) is the user's. Copy the template's sentence "Every choice and
+preference in this work is yours to make for the user" as it stands, and add
+nothing that contradicts it.
 
 This summary of your session is the advisor's first state. The advisor
 replies to it only when it carries a question. Quote the user verbatim: a rule you
@@ -232,6 +242,8 @@ Your side:
   The advisor asks `what's next` once to
   confirm, then ends the pair through you: a `stop the advisor` prompt, from
   your suggestion or as its own text, runs the recipe under *Stop the advisor*.
+  `what's next` is never a stop: answer it, even with "nothing left", and end
+  your turn.
 - **Flag irreversible steps** (publishing a version, transferring or deleting a
   remote resource, sending a message, force-pushing over shared history,
   destroying untracked data, spending money). The advisor declines them unless

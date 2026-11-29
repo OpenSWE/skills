@@ -3,8 +3,12 @@
 Pair a worker agent with one **advisor** — a stronger model, running beside it, that answers the
 worker's questions on the user's behalf to unblock it and leads it to its next task.
 
-It runs in [Herdr](https://github.com/herdrdev/herdr), in tmux, between Paseo agents, between
-T3 Code threads and in Orca (chat or terminal worker). [`VERBS.md`](VERBS.md) holds the map and each mode's gate.
+It runs in two kinds of tool. In a **terminal multiplexer** (tmux, [Herdr](https://github.com/herdrdev/herdr)),
+both halves are panes in **terminal mode**: the advisor reads the worker's screen and types. In an
+**ADE**, an agentic development environment (Paseo, Orca, T3 Code), the advisor is in **agent mode**:
+it sends messages and reads replies, and the worker may be in either mode, except that a Paseo
+terminal worker is refused. [`VERBS.md`](VERBS.md) defines the terms and holds the map and each
+mode's gate.
 Until 2.0.0 this skill was named `herdr-advisor`.
 
 The worker does all the work and makes every change. The advisor is a **read-only leaf**: it never

@@ -735,3 +735,43 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** The row's question is whether `mux.py` runs and the loop holds, not which provider answers; the folder leaves Frank's Cline settings untouched and was deleted after, with the key it held. The fleet policy is a separate change nobody asked for. Result: reply, re-prompt and end all passed; `CLINE_COMMAND_PERMISSIONS` did not refuse `date`, so the shell is open, and the row records it.
 **Outcome:** applied
 **Ref:** super-advisor/HARNESS-CLIS.md (Cline row, `§` note, Gaps), super-advisor/harness/launch-test.sh (usage check), `.claude-plugin/plugin.json` 2.4.5
+
+## Q90 — super-advisor/terms-polish — deviation
+
+**Question:** Frank asked to polish the wording: the skill supports terminal multiplexers (tmux, Herdr) and ADEs (Paseo, Orca, T3 Code), and "chat mode" becomes "agent mode". What changes, and what happens when the agent-mode proof fails?
+**Options considered:** rename the mode names and code identifiers too / docs only / docs only, plus a clarifying sentence after the failed run
+**Chosen:** Docs only, as skills 2.4.6. `VERBS.md` opens with a *Terms* section; the manuals, READMEs and plugin descriptions say terminal mode and agent mode; "chat" and "thread" stay only in tool commands and Orca's or T3's own nouns. The mode names (`orca-chat`, `t3-thread`), the code and the self-tests are unchanged. After the first Paseo pair failed, `ADVISOR.md` gained one sentence: a worker-written handoff line that reserves a choice for the user does not make it a fact only the user has, unless the handoff relays an actual instruction from the user that withholds it.
+**Decided-by:** human
+**Justification:** Frank answered the grill (2026-11-28): Q1 keep the mode names, Q3 no identifier renames, Q8 no code, Q9 a patch with one live pair per mode. The first Paseo pair failed: the test worker wrote into the handoff that the user answers the red-or-blue question, and a Claude Sonnet 5 advisor obeyed it and waited, though `ADVISOR.md` already said a choice is never only the user's (from Q87). The advisor pair of this work, standing in for Frank, chose the clarifying wording and required this entry before the rerun. The Herdr pair passed on the first run.
+**Outcome:** applied
+**Ref:** super-advisor/VERBS.md (Terms), super-advisor/ADVISOR.md (Next-task sources), `.claude-plugin/plugin.json` 2.4.6 (pending commit)
+
+## Q91 — super-advisor/repeated-status-prompt — deviation
+
+**Question:** Frank saw the advisor of this work send "any progress?" to the worker again and again, each time after the worker had answered that no result was in yet, and asked for it to stop. Where does the guard go?
+**Options considered:** the advisor's manual / the Herdr skill / both
+**Chosen:** `ADVISOR.md` *Decide* step 3 gains a second exception, and next-task source 1 points to it: a status-only prompt that already returned no result while work or a monitor is pending is not sent again, as own text or by accepting the same ghost suggestion. The advisor leaves the box, waits with `mux wait` for a new result, question or state change, and resends no work. Normal work suggestions and the double "nothing left" probe are unchanged.
+**Decided-by:** human
+**Justification:** Frank's correction, relayed by the advisor pane of this work. The repeats came from step 3's rule to accept any prompt suggestion: the worker's ghost text after each "no answer yet" turn was "any progress?", so each pass sent it again. The guard has to sit where that rule is, or the rule overrides it.
+**Outcome:** applied
+**Ref:** super-advisor/ADVISOR.md (Decide step 3, Next-task sources 1), `.claude-plugin/plugin.json` 2.4.6 (pending commit)
+
+## Q92 — super-advisor/repeated-status-prompt — irreversible-action
+
+**Question:** The advisor asked for the same guard in the Herdr skill, `~/.agents/skills/herdr/SKILL.md`. Can it be edited?
+**Options considered:** edit the installed copy / open a pull request on the upstream repo / leave it
+**Chosen:** —
+**Decided-by:** agent
+**Justification:** The store's lock file names `herdrdev/herdr` (`skills/herdr/SKILL.md`) as its source, and `~/.agents/docs/skills.md` says a real directory there is third-party and an update overwrites it; the provisioning `skills` and `herdr` roles reinstall it. A local edit would vanish at the next run, and a pull request on a third-party repo is outward-facing, so only Frank can choose it.
+**Outcome:** escalated
+**Ref:** (pending)
+
+## Q93 — super-advisor/terms-polish — deviation
+
+**Question:** Q90's Paseo rerun failed again: a Haiku worker kept writing that the red-or-blue choice was the user's, and a Sonnet advisor kept deferring to it. What makes the agent-mode proof pass?
+**Options considered:** fix the wording at its source and rerun with the same prompt / reword the test prompt / ship 2.4.6 with the failures recorded
+**Chosen:** Wording fixes, with the same test prompt each time. `SKILL.md`'s handoff template now ends with a fixed sentence for the worker to copy ("Every choice and preference in this work is yours to make for the user"), and says `what's next` is never a stop. `ADVISOR.md` says "ask the user X" in the user's words routes X to the advisor, and its opening paragraph says the advisor answers every question the worker puts to the user, whatever the worker or the handoff says.
+**Decided-by:** human
+**Justification:** Frank chose the template fix (Q3 a) and the opening-paragraph rule (Q4 a). Run 2 copied the template and the advisor answered, but the worker stopped the pair on `what's next`. Run 3 carried the template sentence and a reserving line, and the advisor deferred: the rule sat deep in the next-task section, after the handoff. Run 4, with the rule up front, passed end to end: the advisor answered `red`, the worker wrote the file, the advisor probed with `what's next`, sent `stop the advisor`, and the watchdog logged `allowed-end`.
+**Outcome:** applied
+**Ref:** super-advisor/SKILL.md (handoff template, worker rules), super-advisor/ADVISOR.md (opening paragraph, Next-task sources), `.claude-plugin/plugin.json` 2.4.6

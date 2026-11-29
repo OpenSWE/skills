@@ -81,8 +81,8 @@ overrides put back `HERDR_ENV`, the session socket and `TERM_PROGRAM` (which
 `mux.py` reads to find its mode) under any `inherit`,
 and merge with the user's own `set` table rather than replace it. They do not
 widen `inherit`, which would hand the model's shell every other variable.
-In chat mode there are no native arguments to carry such an override, so
-`mux.py` reads the chat tool's id (`PASEO_AGENT_ID`, `ORCA_AGENT_SESSION_ID`,
+In agent mode there are no native arguments to carry such an override, so
+`mux.py` reads the ADE's id for the agent (`PASEO_AGENT_ID`, `ORCA_AGENT_SESSION_ID`,
 `T3CODE_THREAD_ID`) from its nearest parent process when its own environment
 has none: the Codex process keeps the variable its shell loses.
 
