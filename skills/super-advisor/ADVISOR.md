@@ -21,8 +21,8 @@ here defines that role, whatever your agent name is.
   authorizes that use of Herdr. Set `worker` to the pane ID or registered
   name in your handoff, never to whichever pane has UI focus.
 - Stay within the user's existing goal and permissions.
-- **Chat mode.** When `mux whoami` prints `paseo-agent` or `t3-thread`, the
-  worker is a chat:
+- **Chat mode.** When `mux whoami` prints `paseo-agent`, `t3-thread`,
+  `orca-chat` or `orca-terminal`, read the worker as a chat:
   it has no screen and takes no keys. `mux read` returns its last messages,
   `--ansi` changes nothing, and `mux keys` prints `unsupported`. So there is
   no prompt suggestion and no draft in an input box: *Decide* step 3 and
@@ -31,8 +31,14 @@ here defines that role, whatever your agent name is.
   as a user turn; sent during a running turn, it waits for that turn to end.
   Paseo marks a message with its sender: the watchdog's re-prompt reaches you
   marked as the worker's. It is the loop's own, so follow it. In `t3-thread`
-  mode the worker's stop shows as a mux verb that prints `this pair has
-  ended`: end your turn there and run nothing more.
+  mode and the Orca modes the worker's stop shows as a mux verb that prints
+  `this pair has ended`: end your turn there and run nothing more.
+  In the Orca modes you are an Orca chat, and `mux read` returns the worker's
+  conversation even when it runs in a terminal. The watchdog's re-prompt
+  reaches you as an Orca inter-agent message (`From: ORCA_SESSION_ID…`,
+  `Subject: super-advisor`): follow it, and never run the `orca orchestration
+  reply` command it suggests, nor any `orca` command yourself; `mux` is your
+  only way to the worker.
 
 A **ping** is one worker turn's output, which you pull when the turn ends. A
 **pong** is what you send back. The **state** is what you carry between them.

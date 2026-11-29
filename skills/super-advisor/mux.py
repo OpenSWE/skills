@@ -523,7 +523,150 @@ class T3Thread:
         return {"id": thread, "state": cls.get(thread)["state"]}
 
 
-BACKENDS = {"herdr": Herdr, "tmux": Tmux, "paseo-agent": PaseoAgent, "t3-thread": T3Thread}
+class Orca:
+    """Both Orca modes. The worker is a chat or a terminal agent; the advisor is always a chat, so the
+    manuals take the chat path. Orca cannot name, interrupt or close a chat from its CLI: the pair's
+    name lives in a file that holds the advisor's session id, and `stop` ends the pair with a marker
+    file, as in T3. The chat itself stays open and idle."""
+    CHAT = True
+    STATES = {"working": "working", "blocked": "blocked", "waiting": "idle", "done": "idle"}
+    SETTLED = ("idle", "blocked")
+    END = T3Thread.END
+    STORE = PaseoAgent.STORE
+
+    @classmethod
+    def me(cls):
+        return os.environ.get("ORCA_AGENT_SESSION_ID") or os.environ.get("ORCA_PANE_KEY", "-")
+
+    @classmethod
+    def ended(cls):
+        return (cls.STORE / (cls.me() + ".stopped")).exists()
+
+    @classmethod
+    def rows(cls):
+        return parse(run("orca", "agent", "list", "--json")[1]).get("result", {}).get("agents", [])
+
+    @classmethod
+    def row(cls, target):
+        """The agent's record by session id, pair name or whoami name; {} when there is none or the pair stopped it."""
+        f = cls.STORE / (target + ".orca")
+        sid = f.read_text().strip() if f.exists() else target.removeprefix("orca_session_id:")
+        short = sid.removeprefix("orca-")   # whoami's own name for an agent: orca-<first 8 of its id>
+        r = next((r for r in cls.rows() if r.get("orcaSessionId") == sid
+                     or len(short) == 8 and r.get("orcaSessionId", "").startswith(short)), {})
+        return {} if r and (cls.STORE / (r["orcaSessionId"] + ".stopped")).exists() else r
+
+    @classmethod
+    def name(cls, sid):
+        return next((f.stem for f in cls.STORE.glob("*.orca") if f.read_text().strip() == sid), "orca-" + sid[:8])
+
+    @classmethod
+    def get(cls, target):
+        r = cls.row(target)
+        if not r:
+            return {"name": "", "state": "gone", "turn": -1, "provenance": None}
+        state = cls.STATES.get(r.get("state"), "unknown")
+        # Orca counts no turns. A settled agent whose updatedAt changed has ended a turn since the last look.
+        f = cls.STORE / r["orcaSessionId"]
+        try:
+            old = json.loads(f.read_text())
+        except (OSError, ValueError):
+            old = {"sig": None, "turn": 0}
+        sig = str(r.get("updatedAt"))
+        if state in cls.SETTLED and sig != old["sig"]:
+            old = {"sig": sig, "turn": old["turn"] + 1}
+            cls.STORE.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(old))
+        return {"name": cls.name(r["orcaSessionId"]), "state": state, "turn": old["turn"] or -1, "provenance": None,
+                "id": r["orcaSessionId"]}
+
+    @classmethod
+    def whoami(cls):
+        me = cls.me()
+        r = next((r for r in cls.rows() if me in (r.get("orcaSessionId"), r.get("paneKey"))), None)
+        if not r:   # a terminal agent is listed only after its first report to Orca
+            sys.exit("super-advisor: not supported here: Orca does not list this agent yet; end one turn and retry")
+        return {"mode": mode(), "id": r["orcaSessionId"], "name": cls.name(r["orcaSessionId"]),
+                "cmdline": f"{r.get('agent')} (model unknown)"}
+
+    @classmethod
+    def wait(cls, target, until=(), timeout=None):
+        end = time.time() + timeout / 1000 if timeout else None
+        while True:
+            if cls.ended():
+                sys.exit(cls.END)
+            state = cls.get(target)["state"]
+            if state == "gone":
+                return "gone"
+            if state in (until or cls.SETTLED):
+                return "ok"
+            if end and time.time() >= end:
+                return "timeout"
+            time.sleep(2)
+
+    @classmethod
+    def read(cls, target, lines=None, ansi=False):
+        return run("orca", "agent", "read", cls.get(target).get("id", target), "--limit", str(lines or 6))[1]
+
+    @classmethod
+    def prompt(cls, target, text, wait=False, timeout=None):
+        r, g = cls.row(target), cls.get(target)
+        if g["state"] in ("gone", "blocked"):
+            return g["state"]
+        if r.get("kind") == "terminal":
+            # Orca's guide says never to type into another agent; the user started this pair on purpose (Q15).
+            terms = parse(run("orca", "terminal", "list", "--json")[1]).get("result", {}).get("terminals", [])
+            handle = next((t["handle"] for t in terms if t.get("recordedPaneKey") == r.get("paneKey")), "")
+            rc = run("orca", "terminal", "send", "--terminal", handle, "--text", text, "--enter", "--json")[0]
+        else:
+            rc = run("orca", "orchestration", "send", "--to", "orca_session_id:" + g["id"],
+                     "--subject", "super-advisor", "--body", text, "--json")[0]
+        if rc != 0:
+            return "gone"
+        if not wait:
+            return "ok"
+        if g["state"] != "working" and cls.wait(target, ("working", "blocked"), 10000) != "ok":
+            return "stalled"
+        return cls.wait(target, (), timeout)
+
+    @classmethod
+    def keys(cls, target, *keys):
+        return "unsupported"   # no ANSI read in Orca, so there is no suggestion to accept
+
+    @classmethod
+    def stop(cls, target):
+        g = cls.get(target)
+        if g["state"] == "gone":
+            return "gone"
+        cls.prompt(target, cls.END)
+        (cls.STORE / (g["id"] + ".stopped")).write_text(g["name"])   # from here on the chat reads as gone
+        (cls.STORE / (g["name"] + ".orca")).unlink(missing_ok=True)
+        return "ok"
+
+    @classmethod
+    def notify(cls, title, body):
+        return "ok"
+
+    @classmethod
+    def create(cls, name, kind, envs, native, prompt=None):
+        """`orca agent launch` a chat with the handoff as its first prompt, record its id under <name>, and watch it."""
+        if not prompt:
+            return {"error": "prompt-required"}
+        agent, _, model = kind.partition("/")
+        out = run("orca", "agent", "launch", "--agent", agent, *(("--model", model) if model else ()),
+                  "--surface", "chat", "--prompt", prompt, "--json", *native)[1]
+        o = parse(out).get("result", {}).get("outcome", {})
+        if not o.get("sessionId"):   # a terminal fallback has a handle and no session id
+            return {"error": "launch", "detail": out.strip()[:200]}
+        cls.STORE.mkdir(parents=True, exist_ok=True)
+        (cls.STORE / (name + ".orca")).write_text(o["sessionId"])
+        subprocess.Popen([sys.executable, str(HERE / "watchdog.py"), o["sessionId"]], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"id": o["sessionId"], "state": cls.get(o["sessionId"])["state"]}
+
+
+BACKENDS = {"herdr": Herdr, "tmux": Tmux, "paseo-agent": PaseoAgent, "t3-thread": T3Thread,
+            "orca-terminal": Orca, "orca-chat": Orca}
 REASONS = {"paseo-terminal": "a Paseo terminal reports no agent state to the CLI; start the worker as a Paseo agent"}
 
 
@@ -533,7 +676,7 @@ def backend():
         sys.exit(f"super-advisor: not supported here: {REASONS[m]}" if m in REASONS else
                  f"super-advisor: {m} is not supported yet" if m else
                  "super-advisor: not supported here (no tmux, Herdr, Paseo, Orca or T3 Code session found)")
-    if m == "t3-thread" and T3Thread.ended():
+    if getattr(BACKENDS[m], "ended", lambda: False)():
         sys.exit(T3Thread.END)
     return BACKENDS[m]
 

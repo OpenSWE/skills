@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline self-test of mux.py: mode detection, and the Herdr translation against a fake `run`.
+"""Offline self-test of mux.py: mode detection, and each tool's translation against a fake `run`.
 
 Run: python3 mux_selftest.py
 """
@@ -181,6 +181,48 @@ replies[:] = [thr()]
 assert X.get("mcp:t1")["state"] == "gone"
 assert not X.ended()
 os.environ["T3CODE_THREAD_ID"] = "mcp:t1"
+assert X.ended()
+
+# 6. The Orca translation, both modes. `orca agent list` serves the rows; the pair's name is a file.
+X = mux.Orca
+X.STORE = pathlib.Path(tempfile.mkdtemp())
+os.environ["ORCA_AGENT_SESSION_ID"] = "aaaaaaaa-1"
+agents = lambda *rows: (0, json.dumps({"result": {"agents": [
+    {"orcaSessionId": i, "kind": k, "state": st, "updatedAt": u, "paneKey": "pk-" + i, "agent": "claude"} for i, k, st, u in rows]}}))
+adv, wrk = ("bbbbbbbb-2", "chat", "done", 1), ("cccccccc-3", "terminal", "working", 1)
+
+replies[:] = [agents(adv, wrk)]
+assert X.get("bbbbbbbb-2") == {"name": "orca-bbbbbbbb", "state": "idle", "turn": 1, "provenance": None, "id": "bbbbbbbb-2"}
+replies[:] = [agents(adv, wrk)]
+assert X.get("orca-bbbbbbbb")["turn"] == 1                                # by whoami's name; an unchanged updatedAt is no new turn
+replies[:] = [agents(("bbbbbbbb-2", "chat", "working", 2), wrk)]
+assert X.get("bbbbbbbb-2")["state"] == "working" and X.get("x")["state"] == "gone"
+replies[:] = [agents(("bbbbbbbb-2", "chat", "waiting", 3), wrk)]
+assert X.get("bbbbbbbb-2")["turn"] == 2                                   # settled again with a new updatedAt
+assert X.keys("bbbbbbbb-2", "enter") == "unsupported"
+assert X.create("w-advisor", "claude/sonnet", [], []) == {"error": "prompt-required"}
+replies[:] = [(0, json.dumps({"result": {"outcome": {"kind": "terminal", "handle": "term_1"}}}))]   # chat refused: a terminal fallback
+assert X.create("w-advisor", "claude/sonnet", [], [], "hi")["error"] == "launch"
+
+# a chat is prompted by an inter-agent message; a terminal agent has the text typed into its terminal
+calls.clear(); replies[:] = [agents(adv, wrk), agents(adv, wrk)]
+assert X.prompt("bbbbbbbb-2", "go") == "ok", calls
+assert calls[-1] == "orca orchestration send --to orca_session_id:bbbbbbbb-2 --subject super-advisor --body go --json", calls
+wrk = ("cccccccc-3", "terminal", "done", 1)
+calls.clear(); replies[:] = [agents(adv, wrk), agents(adv, wrk),
+                             (0, json.dumps({"result": {"terminals": [{"handle": "term_9", "recordedPaneKey": "pk-cccccccc-3"}]}}))]
+assert X.prompt("cccccccc-3", "go") == "ok" and calls[-1] == "orca terminal send --terminal term_9 --text go --enter --json", calls
+
+# stop: Orca cannot close a chat, so the name file goes and a marker makes the chat read as gone
+(X.STORE / "w-advisor.orca").write_text("bbbbbbbb-2")
+replies[:] = [agents(adv, wrk)]
+assert X.get("w-advisor")["name"] == "w-advisor"
+calls.clear(); replies[:] = [agents(adv, wrk)] * 3
+assert X.stop("w-advisor") == "ok" and "this pair has ended" in calls[-1], calls
+replies[:] = [agents(adv, wrk)]
+assert X.get("bbbbbbbb-2")["state"] == "gone" and not (X.STORE / "w-advisor.orca").exists()
+assert not X.ended()
+os.environ["ORCA_AGENT_SESSION_ID"] = "bbbbbbbb-2"
 assert X.ended()
 
 print("ok")

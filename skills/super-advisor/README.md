@@ -3,8 +3,8 @@
 Pair a worker agent with one **advisor** — a stronger model, running beside it, that answers the
 worker's questions on the user's behalf to unblock it and leads it to its next task.
 
-It runs in [Herdr](https://github.com/herdrdev/herdr), in tmux, between Paseo agents and between
-T3 Code threads today. Orca is detected and planned: [`VERBS.md`](VERBS.md) holds the map and each mode's gate.
+It runs in [Herdr](https://github.com/herdrdev/herdr), in tmux, between Paseo agents, between
+T3 Code threads and in Orca (chat or terminal worker). [`VERBS.md`](VERBS.md) holds the map and each mode's gate.
 Until 2.0.0 this skill was named `herdr-advisor`.
 
 The worker does all the work and makes every change. The advisor is a **read-only leaf**: it never
@@ -40,7 +40,7 @@ folder under `~/.claude/plugins/` from the plugin, or a git clone you `agent-syn
 
 | | |
 |---|---|
-| [Herdr](https://github.com/herdrdev/herdr), tmux, Paseo or T3 Code | The four supported modes today; elsewhere the skill says so and stops. In Paseo the worker must be a Paseo agent, not a Paseo terminal. tmux must have `pane_program_state` (OSC 7501 program status, newer than 3.8), and the worker and the advisor must each be Claude Code, Codex or pi. |
+| [Herdr](https://github.com/herdrdev/herdr), tmux, Paseo, T3 Code or Orca | The supported tools; elsewhere the skill says so and stops. In Paseo the worker must be a Paseo agent, not a Paseo terminal. tmux must have `pane_program_state` (OSC 7501 program status, newer than 3.8), and the worker and the advisor must each be Claude Code, Codex or pi. |
 | The `herdr` skill | A **separate** skill this one reads before operating on agents: `npx skills add herdrdev/herdr`. Not bundled here. |
 | `python3` | The shared script, the watchdog and their self-tests. Standard library only — no packages to install. |
 | macOS | Only for the watchdog log at `~/Library/Logs/super-advisor.log`. Everything else is portable. |
@@ -60,7 +60,7 @@ All in this folder:
 | `VERBS.md` | — | The map of nine verbs by seven modes, and each mode's gate. |
 | `watchdog.py` | — | Keeps the advisor's loop alive from *outside* its harness: re-prompts any turn that ends while the pane still holds an advisor name. 8 blocks/hour cap; exits when the name is cleared. |
 | `watchdog_selftest.py` | — | 8 offline scenarios against a fake `herdr` on `PATH`. No Herdr needed. |
-| `mux_selftest.py` | — | Mode detection, and the Herdr, tmux, Paseo agent and T3 thread translations against a fake runner. |
+| `mux_selftest.py` | — | Mode detection, and the Herdr, tmux, Paseo agent, T3 thread and Orca translations against a fake runner. |
 | `harness/` | — | Per-CLI read-only permission configs (Devin, Kimi, Kiro, oh-my-pi, OpenCode) and `launch-test.sh`. |
 
 ## Testing

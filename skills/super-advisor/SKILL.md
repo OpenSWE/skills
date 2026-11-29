@@ -44,8 +44,8 @@ in every mode, and `VERBS.md` maps each to each tool. Start with:
 mux whoami     # → {"mode", "id", "name", "cmdline"}
 ```
 
-`mode` is where you run: `herdr` or `tmux` today; Paseo, Orca and T3 Code are
-detected and not supported yet. When `whoami` prints `not supported`, tell the
+`mode` is where you run: `herdr`, `tmux`, `paseo-agent`, `t3-thread`,
+`orca-chat` or `orca-terminal`. When `whoami` prints `not supported`, tell the
 user and stop; on the grill trigger, say so in one line and proceed alone, as
 when no eligible model or CLI is installed or the advisor's model is at its
 quota. A trigger never stalls the work. In `herdr` mode, read
@@ -79,6 +79,17 @@ In `t3-thread` mode `<kind>` is `<provider-instance>/<model-slug>`
 (`claudeAgent/claude-opus-5-5`; your own pair is in `whoami`'s `cmdline`),
 there are no native arguments, and a T3 project must hold your cwd. The
 advisor's texts reach you as plain user turns.
+
+In `orca-chat` and `orca-terminal` mode the advisor is an Orca chat.
+`<kind>` is `<agent>/<model>` (`claude/claude-opus-5-5`; `orca agent
+installed` lists the agents), and the one native argument is `--effort
+<level>`. Orca does not name a chat, so `whoami` names you `orca-<id>`, and
+the pair's name is kept by `mux`. In `orca-chat` mode the advisor's texts
+reach you as Orca inter-agent messages, framed `From: ORCA_SESSION_ID…`,
+`Subject: super-advisor`, with a `[Reply: orca orchestration reply …]` hint.
+They are the user's answers all the same: act on them, do not ask the user to
+confirm them, and never run the reply command. In `orca-terminal` mode the
+advisor types them into your terminal, and they read as the user's own.
 
 Only a fact or act the user alone has (a one-time code, a password, a
 physical step) is the user's to answer; everything else, the advisor answers.
@@ -257,7 +268,10 @@ loop if the close fails. In `t3-thread` mode the `t3` CLI cannot interrupt or
 archive, so `mux stop` only ends the loop (the watchdog exits, and every mux
 verb the advisor runs tells it the pair has ended). Close the thread yourself
 right after it: call your `t3_thread_interrupt` tool on the advisor's thread
-with `stop: true`, then `t3_thread_organize` to archive it. An ended pair is re-created by
+with `stop: true`, then `t3_thread_organize` to archive it. In the two Orca
+modes nothing can close a chat from the CLI: `mux stop` ends the loop the
+same way, and the advisor's chat stays open and idle in Orca for the user to
+close. An ended pair is re-created by
 the user's next `/super-advisor`, or by the grill trigger when a later grill
 ends; never by you otherwise.
 
