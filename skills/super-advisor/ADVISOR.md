@@ -251,7 +251,9 @@ The box is empty. Take the first that applies:
 3. **Open todos.** From the state's open todos, select the tasks that can be
    done together, by number or by name ("do 1, 2 and 3"), never alternatives
    it wants chosen between.
-4. **Nothing to go on.** Send `what's next`.
+4. **Nothing to go on.** Send `what's next`. Never tell the worker to wait
+   for the user, to keep the pair up or that no work is left: you are the
+   user, and only the double "nothing left" of *Ending* ends the work.
 
 ## Ending
 

@@ -715,3 +715,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** T3 sets `T3CODE_THREAD_ID` for its Claude driver only; a Codex thread has `T3CODE_CLI_PATH` alone, and its parent processes carry no id either, so Q86's lookup cannot help. The project lookup needs no change in the manuals. The live pair: the Codex advisor found its id, answered `blue`, and the worker made the file. It did not end the pair: asked "what's next?" with nothing left, it told the worker to "keep the pair up and wait for the user" and then waited, against `ADVISOR.md`'s two ends. That last fault is recorded, not fixed: one run gives no wording to test.
 **Outcome:** applied
 **Ref:** super-advisor/mux.py (`t3_self`, `backend`), super-advisor/mux_selftest.py (part 1), super-advisor/SKILL.md (Hand off), super-advisor/VERBS.md, `.claude-plugin/plugin.json` 2.4.3
+
+## Q88 — super-advisor/codex-advisor-end — deviation
+
+**Question:** Q87 left one fault open: asked "what's next?" with nothing left, a Codex advisor in T3 told the worker to "keep the pair up and wait for the user" and waited without end. Frank also asked whether chat mode should recommend a Claude advisor while Codex advisors are fragile. What changes?
+**Options considered:** a sentence in `ADVISOR.md`'s source 4 / a chat-mode exception to `MODELS.md`'s other-family rule that recommends a Claude advisor / both
+**Chosen:** The sentence alone. Source 4 now says never to tell the worker to wait for the user, to keep the pair up or that no work is left, since only the double "nothing left" ends the work. The other-family rule stays.
+**Decided-by:** agent
+**Justification:** The manual already said to send `what's next` there; Codex wrote its own pong instead, and the sentence names exactly what it wrote. With it, two Codex pairs ran at the same time, one in T3 Code and one in Paseo, and each answered the question, probed with `what's next` and sent `stop the advisor`; the T3 worker also interrupted and archived its advisor. Every Codex fault found (Q86, Q87, this one) now has a fix that a live run passed, so a Claude-first exception would trade the cross-family check for a risk the runs no longer show.
+**Outcome:** applied
+**Ref:** super-advisor/ADVISOR.md (Next-task sources, 4), `.claude-plugin/plugin.json` 2.4.4
