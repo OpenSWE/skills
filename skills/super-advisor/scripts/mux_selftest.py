@@ -263,6 +263,31 @@ os.environ["ORCA_AGENT_SESSION_ID"], sid0 = "cccccccc-3", os.environ.get("ORCA_A
 assert X.own_name() == "Fix the login bug" and mux.bad_name("Fix the login bug")
 os.environ["ORCA_AGENT_SESSION_ID"] = sid0
 
+# An Orca terminal is known by $ORCA_TERMINAL_HANDLE from the start; its agent row appears only after the first report.
+env0 = dict(os.environ)
+os.environ.update({"TERM_PROGRAM": "Orca", "ORCA_TERMINAL_HANDLE": "term_ab12cd34-9"})
+for k in ("TMUX", "HERDR_ENV", "PASEO_TERMINAL_ID"):
+    os.environ.pop(k, None)
+show = lambda title: (0, json.dumps({"result": {"terminal": {"tabId": "t1", "leafId": "l1", "title": title}}}))
+listed = lambda st, title: (0, json.dumps({"result": {"agents": [{"orcaSessionId": None, "kind": "terminal", "state": st,
+    "updatedAt": 1, "paneKey": "t1:l1", "agent": "claude", "title": title}]}}))
+replies[:] = [show("sa-oth"), agents()]
+assert X.whoami() == {"mode": "orca-terminal", "id": "term_ab12cd34-9", "name": "sa-oth", "cmdline": "unknown (model unknown)"}
+replies[:] = [agents(), show("sa-oth"), agents()]                       # before the first report: unknown, never gone
+assert X.get("term_ab12cd34-9") == {"name": "sa-oth", "state": "unknown", "turn": -1, "provenance": None, "id": "term_ab12cd34-9"}
+replies[:] = [show(""), agents()]
+assert X.whoami()["name"] == "orca-ab12cd34"                            # untitled: derived from the handle
+replies[:] = [agents(), show("One"), listed("done", "w")]               # listed: the row's title wins over Claude's terminal title
+g = X.get("term_ab12cd34-9")
+assert (g["state"], g["name"], g["id"]) == ("idle", "w", "term_ab12cd34-9"), g      # Orca 1.4.281: orcaSessionId null
+calls.clear(); replies[:] = [agents(), show("w"), listed("done", "w"), (0, "screen")]
+assert X.read("term_ab12cd34-9") == "screen" and calls[-1] == "orca terminal read --terminal term_ab12cd34-9 --limit 6", calls
+calls.clear(); replies[:] = [agents(), show("sa-oth"), agents(), (0, "")]
+assert X.rename("term_ab12cd34-9", "v") == "ok" and calls[-1] == "orca terminal rename --terminal term_ab12cd34-9 --title v", calls
+replies[:] = [show("v"), agents()]
+assert X.own_name() == "v"
+os.environ.clear(); os.environ.update(env0)
+
 # An unnamed worker: whoami derives its name from its id, so the advisor is always <name>-advisor.
 assert [mux.derived(t, i) for t, i in [("herdr", "w8S:p2"), ("tmux", "%12"), ("paseo", "4a074d57"), ("t3", "0017a257")]] == \
     ["herdr-w8s-p2", "tmux-12", "paseo-4a074d57", "t3-0017a257"]

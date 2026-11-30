@@ -805,12 +805,14 @@ class Orca:
 
     @classmethod
     def me(cls):
-        return os.environ.get("ORCA_AGENT_SESSION_ID") or os.environ.get("ORCA_PANE_KEY", "-")
+        """This agent's id: its terminal handle in an Orca terminal, else its chat session id."""
+        if mode() == "orca-terminal":
+            return os.environ["ORCA_TERMINAL_HANDLE"]
+        return os.environ.get("ORCA_AGENT_SESSION_ID", "-")
 
     @classmethod
     def ended(cls):
-        me = cls.me()
-        return any(me in (r.get("orcaSessionId"), r.get("paneKey")) and cls.stopped(r) for r in cls.rows())
+        return cls.stopped(cls.by_id(cls.me()) or {})
 
     @classmethod
     def stopped(cls, r):
@@ -822,20 +824,38 @@ class Orca:
 
     @classmethod
     def row(cls, target):
-        """The agent's record by session id, title or whoami name; {} when there is none or the pair stopped it."""
+        """The agent's record by session id, terminal handle, title or whoami name; {} when there is none or the pair stopped it."""
         sid = target.removeprefix("orca_session_id:")
         short = sid.removeprefix("orca-")   # whoami's own name for an untitled agent: orca-<first 8 of its id>
         r = next((r for r in cls.rows() if r.get("orcaSessionId") == sid or r.get("title") == target
-                     or len(short) == 8 and r.get("orcaSessionId", "").startswith(short)), {})
+                     or len(short) == 8 and r.get("orcaSessionId", "").startswith(short)), None)
+        if r is None and target.startswith("term_"):
+            r = cls.by_id(target)
+        r = r or {}
         return {} if r and cls.stopped(r) else r
 
     @classmethod
+    def by_id(cls, i):
+        """A row by session id or terminal handle. A terminal whose agent has not reported yet gets a bare row."""
+        if not i.startswith("term_"):
+            return next((r for r in cls.rows() if r.get("orcaSessionId") == i), None)
+        t = parse(run("orca", "terminal", "show", "--terminal", i, "--json")[1]).get("result", {}).get("terminal")
+        if not t:
+            return None
+        key = f"{t.get('tabId')}:{t.get('leafId')}"
+        r = next((r for r in cls.rows() if r.get("paneKey") == key), {})
+        # The row keeps the name; Claude Code overwrites the terminal's own title (Q15 check).
+        return {"kind": "terminal", **r, "handle": i, "title": r.get("title") or t.get("title") or ""}
+
+    @classmethod
     def name(cls, r):
-        return r.get("title") or "orca-" + r["orcaSessionId"][:8]
+        return r.get("title") or "orca-" + (r.get("orcaSessionId") or r["handle"].removeprefix("term_"))[:8]
 
     @classmethod
     def handle(cls, r):
         """A terminal agent's terminal handle; "" for a chat."""
+        if r.get("handle"):
+            return r["handle"]
         terms = parse(run("orca", "terminal", "list", "--json")[1]).get("result", {}).get("terminals", [])
         # Orca 1.4.281 lists no recordedPaneKey; the agent's paneKey is the terminal's <tabId>:<leafId>.
         return next((t["handle"] for t in terms if r.get("paneKey") in (t.get("recordedPaneKey"),
@@ -846,9 +866,13 @@ class Orca:
         r = cls.row(target)
         if not r:
             return {"name": "", "state": "gone", "turn": -1, "provenance": None}
+        # Orca 1.4.281 lists a terminal agent with orcaSessionId null, so its handle is its id.
+        i = r.get("orcaSessionId") or r["handle"]
+        if "state" not in r:   # an Orca terminal whose agent has not reported its first turn
+            return {"name": cls.name(r), "state": "unknown", "turn": -1, "provenance": None, "id": i}
         state = cls.STATES.get(r.get("state"), "unknown")
         # Orca counts no turns. A settled agent whose updatedAt changed has ended a turn since the last look.
-        f = cls.STORE / r["orcaSessionId"]
+        f = cls.STORE / i
         try:
             old = json.loads(f.read_text())
         except (OSError, ValueError):
@@ -858,15 +882,13 @@ class Orca:
             old = {"sig": sig, "turn": old["turn"] + 1}
             cls.STORE.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps(old))
-        return {"name": cls.name(r), "state": state, "turn": old["turn"] or -1, "provenance": None,
-                "id": r["orcaSessionId"]}
+        return {"name": cls.name(r), "state": state, "turn": old["turn"] or -1, "provenance": None, "id": i}
 
     @classmethod
     def own_row(cls):
-        me = cls.me()
-        r = next((r for r in cls.rows() if me in (r.get("orcaSessionId"), r.get("paneKey"))), None)
-        if not r:   # a terminal agent is listed only after its first report to Orca
-            sys.exit("super-advisor: not supported here: Orca does not list this agent yet; end one turn and retry")
+        r = cls.by_id(cls.me())
+        if not r:
+            sys.exit("super-advisor: not supported here: Orca knows no agent or terminal by this id")
         return r
 
     @classmethod
@@ -876,8 +898,8 @@ class Orca:
     @classmethod
     def whoami(cls):
         r = cls.own_row()
-        return {"mode": mode(), "id": r["orcaSessionId"], "name": cls.name(r),
-                "cmdline": f"{r.get('agent')} (model unknown)"}
+        return {"mode": mode(), "id": r.get("handle") or r["orcaSessionId"], "name": cls.name(r),
+                "cmdline": f"{r.get('agent') or 'unknown'} (model unknown)"}
 
     @classmethod
     def wait(cls, target, until=(), timeout=None):
@@ -896,7 +918,12 @@ class Orca:
 
     @classmethod
     def read(cls, target, lines=None, ansi=False):
-        return run("orca", "agent", "read", cls.get(target).get("id", target), "--limit", str(lines or 6))[1]
+        r = cls.row(target)
+        if r.get("orcaSessionId"):
+            return run("orca", "agent", "read", r["orcaSessionId"], "--limit", str(lines or 6))[1]
+        if r.get("handle"):   # no conversation yet: the terminal's own text
+            return run("orca", "terminal", "read", "--terminal", r["handle"], "--limit", str(lines or 6))[1]
+        return ""
 
     @classmethod
     def prompt(cls, target, text, wait=False, timeout=None):
@@ -931,7 +958,7 @@ class Orca:
 
     @classmethod
     def rename(cls, target, new):
-        r = cls.row(target) or next((r for r in cls.rows() if r.get("orcaSessionId") == target), {})
+        r = cls.row(target) or cls.by_id(target) or {}
         if not r:
             return "gone"
         if r.get("kind") == "terminal":

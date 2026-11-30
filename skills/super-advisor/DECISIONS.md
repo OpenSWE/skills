@@ -1027,3 +1027,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "Q7 yes". In the Q117 tmux test, a Cline worker refused by `whoami` walked the process tree, set `TERM_PROGRAM=herdr` and `HERDR_PANE_ID` to the tester's own Herdr pane, created its advisor in that tab, and its `mux rename` renamed the tester's agent to `color-clt`.
 **Outcome:** applied
 **Ref:** super-advisor/SKILL.md (the `whoami` paragraph); Q117
+
+## Q119 — super-advisor/orca-terminal-handle
+
+**Question:** Should `whoami` in `orca-terminal` mode use `$ORCA_TERMINAL_HANDLE`?
+**Options considered:** keep matching the agent row by `$ORCA_PANE_KEY` and its `orcaSessionId`; use the terminal handle as the id (chosen).
+**Chosen:** In an Orca terminal, `whoami` returns `$ORCA_TERMINAL_HANDLE` as its `id`, and `get`, `read`, `prompt` and `rename` accept a handle. `orca terminal show` gives the terminal's `tabId:leafId`, which finds the agent row by `paneKey`. `name` reads that row's title, and the terminal's own title only before the agent's first report. Before that report `get` says `unknown`, never `gone`. `read` uses `orca terminal read` when the row has no session id. `$ORCA_PANE_KEY` is no longer read.
+**Decided-by:** user
+**Justification:** "yes to all" (Q1 to Q5), "confirmed, but no advisor". Live in a scratch Orca terminal: with no agent, `whoami` returned the handle, `rename sa-oth-two` worked and `name` read it back (before, `whoami` exited "Orca does not list this agent yet"). Orca 1.4.281 then listed the Claude Code agent with `orcaSessionId: null`, so the old code would have returned `None` as a terminal worker's id; `get` now reads `idle`, turn 1, under the handle. During Claude's turn, `mux rename sa-oth-three` worked and `name` read it back. The row's title is preferred because Claude Code overwrites the terminal's own title (the Q100 check), while a plain shell does not.
+**Outcome:** applied
+**Ref:** super-advisor/scripts/mux.py (`Orca.me`, `by_id`, `row`, `get`, `read`, `own_row`, `whoami`), scripts/mux_selftest.py, references/VERBS.md (`orca-terminal` column); Q100

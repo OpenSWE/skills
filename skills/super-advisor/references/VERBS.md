@@ -87,14 +87,14 @@ name both halves.
 
 | Verb | `tmux` | `herdr` | `orca-terminal` |
 |---|---|---|---|
-| `whoami` | `$TMUX_PANE`; model from own process args | `$HERDR_PANE_ID` + `agent get`; command line from `pane process-info` | the `orca agent list --json` row whose `paneKey` is `$ORCA_PANE_KEY`; listed only after the agent's first turn; model unknown |
-| `name` | `#{@name}` of `$TMUX_PANE`; refused as `whoami` is without program status | `agent get $HERDR_PANE_ID` → `result.agent.name` | the `title` of its own row in `orca agent list --json` |
+| `whoami` | `$TMUX_PANE`; model from own process args | `$HERDR_PANE_ID` + `agent get`; command line from `pane process-info` | `$ORCA_TERMINAL_HANDLE`, which is also its `id` (Orca 1.4.281 lists a terminal agent with `orcaSessionId` null); works before the first turn; model unknown |
+| `name` | `#{@name}` of `$TMUX_PANE`; refused as `whoami` is without program status | `agent get $HERDR_PANE_ID` → `result.agent.name` | the `title` of its row in `orca agent list --json` (the row whose `paneKey` is the terminal's `tabId:leafId`, from `orca terminal show --terminal $ORCA_TERMINAL_HANDLE`); before the agent's first report, the terminal's own `title` |
 | `rename` | `set-option -p @name` on `$TMUX_PANE` | `agent rename $HERDR_PANE_ID <name>` | `orca terminal rename --terminal $ORCA_TERMINAL_HANDLE --title <name>` |
 | `create` | `split-window -h -d -c "$PWD"`, `set-option -p @name`, then `send-keys` the watchdog and the CLI | `pane split`, `pane run` the watchdog, `agent start` | as `orca-chat` |
-| `get` | `list-panes -a -F '#{pane_id} #{@name} #{pane_program_state} …'`; the turn is counted in the pane options `@mux_state` and `@mux_turn` | `agent get` | as `orca-chat`, for both halves |
+| `get` | `list-panes -a -F '#{pane_id} #{@name} #{pane_program_state} …'`; the turn is counted in the pane options `@mux_state` and `@mux_turn` | `agent get` | worker: its row, found by handle as for `name`; `unknown` before the agent's first report, never `gone`. Advisor: as `orca-chat` |
 | `wait` | poll `get` | `agent wait` | poll `get` every 2 s |
-| `read` | `capture-pane -p -S -400`; `-e` for ANSI | `agent read` | `orca agent read <id> --limit N`: the conversation, not the screen, for both halves |
-| `prompt` | `set-buffer` + `paste-buffer -p` (a bracketed paste, so a newline does not submit), then `send-keys Enter` | `agent prompt` | worker: `orca terminal send --terminal <handle> --text … --enter`, the handle found in `orca terminal list --json` by `recordedPaneKey`. Advisor: as `orca-chat` |
+| `read` | `capture-pane -p -S -400`; `-e` for ANSI | `agent read` | `orca agent read <id> --limit N`: the conversation, when the row has a session id; else `orca terminal read --terminal <handle>` |
+| `prompt` | `set-buffer` + `paste-buffer -p` (a bracketed paste, so a newline does not submit), then `send-keys Enter` | `agent prompt` | worker: `orca terminal send --terminal <handle> --text … --enter`, on the target's handle. Advisor: as `orca-chat` |
 | `keys` | `send-keys Right`, `Enter`, `Escape` | `agent send-keys` | none: with no ANSI read there is no suggestion to accept |
 | `stop` | `set-option -p -u @name`, `send-keys Escape`, `kill-pane` | `agent rename --clear`, `agent send-keys esc`, `pane close` | as `orca-chat` |
 | `notify` | `display-message` (the status line) | `notification show` | log line |
