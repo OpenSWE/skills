@@ -997,3 +997,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "yes to Q1 and Q2", then Q3 (b) and Q4 (b): release only after a full live pair in both tools, and "use codex CLI with deepseek model" when the ChatGPT quota ran out. Codex 0.172 runs commands in `codex app-server --managed-daemon` (running since 2026-11-23), which carried `HERDR_PANE_ID=w8C:p9S`, a closed pane; in tmux `whoami` even reported `mode: herdr`. Q2: a Codex agent in Paseo and one in an Orca terminal each saw their own ids (the Orca Codex chat never answered, so it is untested). Live proof with `codex -m deepseek-v4.1-flash` started through the new function: in Herdr the worker found its own pane, its advisor answered `blue`, and it ended on `stop the advisor` with advisor pane `w8S:p41` closed; in a tmux server started without Herdr variables, the advisor answered `red`, sent `what's next`, then `stop the advisor`, and pane `%1` closed with no watchdog left. The guard refused the dead Herdr pane `w8C:p9S` and a dead tmux pane `%7` live. The user's manual test passed because the daemon's pane was still live then.
 **Outcome:** applied
 **Ref:** super-advisor/scripts/mux.py (`backend`), scripts/mux_selftest.py, scripts/watchdog_selftest.py, references/HARNESS-CLIS.md (*Codex environment*); the three provisioning repos' `roles/herdr/tasks/main.yml`; Q86, Q110
+
+## Q116 — super-advisor/copilot-rename
+
+**Question:** Do Cline and Copilot have a rename command inside a session, now that Cline is signed in and Copilot starts through `~/.local/bin/copilot`?
+**Options considered:** keep both cells `none`; set Copilot's to `/rename` after a live test (chosen).
+**Chosen:** Copilot's *Rename* cell is `/rename`. Cline's stays `none ¶` and its row stays `✗` (Q110). The Copilot note now says the gateway shim starts it, and the `†` note no longer says Copilot has no working login.
+**Decided-by:** agent
+**Justification:** The user asked: "test cline and copilot's `/rename` again, cline is signed in, and use ~/.local/bin/copilot to perform live test". In scratch Herdr panes: GitHub Copilot CLI 1.0.117 lists `/rename` ("Rename the current session…"), and `/rename sa-copilot-ok` printed "● Session renamed to: sa-copilot-ok" with no model turn. Cline 3.0.76's menu, probed with `/re`, `/ren`, `/name`, `/title` and `/sess` and never submitted, has no built-in rename: only skills match, and its session commands are `/clear` and `/history`; `/history` offers resume, delete and export, and lists the earlier `/rename sa-cline-ok` attempts as plain prompts. Both CLIs were idle in a new session.
+**Outcome:** applied
+**Ref:** super-advisor/references/HARNESS-CLIS.md (Copilot row, *Copilot* note, `†` note); Q108, Q109, Q110

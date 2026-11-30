@@ -20,8 +20,8 @@ column names that rung, `id` when the CLI bakes effort into the model id
 (`claude-opus-5-xhigh`), `mode` when the CLI's own knob is not a rung ladder,
 `none` when it has no knob. `<provider>` is the CLI's own name for the
 model's provider; both spellings are in the closing *Model spellings*
-paragraph. `†` marks a row not yet launched from this skill (copilot: no
-working login on the reference host); the launch is `scripts/launch-test.sh`,
+paragraph. `†` marks a row not yet launched from this skill (copilot: its
+launch test has not run; it starts only through the gateway shim); the launch is `scripts/launch-test.sh`,
 one live row per run. `‡` marks a top rung the CLI's docs do not state. `§`
 marks a row whose `mux.py` allow rule, added with the shared script, has not
 passed a launch: Qoder's account was out of credit. `✗` marks a CLI that is
@@ -45,7 +45,7 @@ rename is a dialog), and Cline has no rename command in its session (only
 | [Claude Code](https://code.claude.com/docs/en/overview) | `claude` | `max` | `--permission-mode dontAsk --disallowedTools Edit,Write,NotebookEdit --allowedTools "Bash(herdr:*) Bash(python3 <skill-dir>/scripts/mux.py:*) Read Grep Glob WebSearch WebFetch" --effort <effort> --model '<model-id>' --strict-mcp-config` | `/rename` |
 | [Cline](https://cline.bot/cli) ✗ | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/scripts/mux.py *"]}'` in the pane's environment | none ¶ |
 | [Codex](https://github.com/openai/codex) | `codex` | `max` | `-a never -c default_permissions="super-advisor" -c 'permissions.super-advisor.extends=":read-only"' -c 'permissions.super-advisor.network.enabled=true' -c "permissions.super-advisor.network.unix_sockets={\"$HERDR_SOCKET_PATH\"=\"allow\"}" -c 'shell_environment_policy.set.HERDR_ENV="1"' -c 'shell_environment_policy.set.TERM_PROGRAM="herdr"' -c "shell_environment_policy.set.HERDR_SOCKET_PATH=\"$HERDR_SOCKET_PATH\"" --search -c "projects={\"<repo-root>\"={trust_level=\"trusted\"}}" -c model_reasoning_effort=<effort> -m <model-id>` plus one `-c mcp_servers.<name>.enabled=false` per server in `~/.codex/config.toml` (see below) | `/rename` |
-| [Copilot](https://github.com/features/copilot/cli) † | `copilot` | `max` | `--allow-all-tools --deny-tool write --deny-tool memory --excluded-tools task --no-ask-user --disable-builtin-mcps --reasoning-effort <effort> --model <model-id>` | none |
+| [Copilot](https://github.com/features/copilot/cli) † | `copilot` | `max` | `--allow-all-tools --deny-tool write --deny-tool memory --excluded-tools task --no-ask-user --disable-builtin-mcps --reasoning-effort <effort> --model <model-id>` | `/rename` |
 | [Cursor](https://cursor.com/cli) | `cursor` | id | `--mode=ask -f --trust --model <model-id>` | `/rename` |
 | [Devin](https://devin.ai/cli) | `devin` | id | `--config <skill-dir>/harness/devin.json --permission-mode bypass --respect-workspace-trust false --model <model-id>` | `/rename-session` |
 | [Grok Build](https://x.ai/build) | `grok` | `high` ‡ | `--permission-mode dontAsk --allow 'Bash(herdr *)' --allow 'Bash(python3 <skill-dir>/scripts/mux.py *)' --allow Read --allow Grep --allow WebSearch --allow WebFetch --deny Edit --deny MCPTool --disallowed-tools write,search_replace --reasoning-effort <effort> -m <model-id>` | `/rename` |
@@ -124,9 +124,9 @@ that holds the start until a key is pressed (`agent start` times out); any
 interactive run dismisses it for good
 (`~/.cline/data/settings/cli-notices.json`).
 
-**Copilot.** On the reference host it does not start: with a classic
-`GITHUB_TOKEN` (`ghp_`) in the environment it refuses the token, and without
-one the organization's Copilot policy denies access.
+**Copilot.** On the reference host, `~/.local/bin/copilot` (the gateway shim)
+starts it; the GitHub login does not: with a classic
+`GITHUB_TOKEN` (`ghp_`) it refuses the token, and without one the organization's Copilot policy denies access.
 
 **Cursor.** On a free plan every named model, the config's default included,
 fails with `Named models unavailable`, so `<model-id>` there is `auto`.
