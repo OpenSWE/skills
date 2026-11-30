@@ -867,3 +867,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** Live in Paseo 0.18.1: Claude Code in a Paseo terminal ran `name` → `sa-pt`, `rename sa-pt2` → `{"name": "sa-pt2", "session": "set with /rename"}`, then `name` → `sa-pt`. The daemon's reply then held `name: "sa-pt"`, `title: "✳ sa-pt2"`. `terminal.rename.request` sets `title`, but the next OSC title from the program in the pane replaces it, though `terminal.js` has a manual title mode. `name` is set once, by `terminal create --name`, and no message changes it. No other field holds a name. Claude Code's own session rename worked. Frank chose (c), the agent's pick: it keeps Q1 true without reading a name out of a title the CLI owns, and a Paseo terminal worker was already refused for pairs.
 **Outcome:** applied
 **Ref:** super-advisor/scripts/mux.py (`backend`), scripts/mux_selftest.py, references/VERBS.md (Gates)
+
+## Q103 — super-advisor/paseo-terminal-rename-attribution — correction
+
+**Question:** Q102 records option (c) as "Decided-by: human" and says Frank chose it. Who chose it?
+**Options considered:** leave Q102 as written / append a correction (the journal is append-only)
+**Chosen:** A correction. The read-only leaf advisor chose Q102 (c), acting for Frank in the pair; Frank did not answer Q102 himself. This supersedes Q102 for its attribution only. The decision stands: `paseo-terminal` refuses `rename` and `name`. Also corrected here: the 2.8.0 report said all six supported modes passed a live rename. Live renames ran in Herdr, T3, Orca chat and Orca terminal only; the tmux and paseo-agent renames are proven by fake-runner cases only.
+**Decided-by:** agent
+**Justification:** The advisor's own correction, sent in the pair. The answer "Q102 c, then commit and push" reached the worker as a plain prompt from the advisor.
+**Outcome:** applied
+**Ref:** super-advisor/DECISIONS.md Q102, /tmp/super-advisor-2.8.0-report.md
