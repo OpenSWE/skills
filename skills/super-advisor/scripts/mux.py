@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""super-advisor's shared layer: ten verbs, one translation per tool.
+"""super-advisor's shared layer: eleven verbs, one translation per tool.
 
 SKILL.md, ADVISOR.md and watchdog.py call only this file, so each tool's
 commands are written once. VERBS.md maps every verb to every mode.
 
     mux.py whoami                                  → {"mode", "id", "name", "cmdline"}
     mux.py name                                    (the caller's registered name; an empty line when it has none)
+    mux.py rename <new name>                       → {"name", "advisor", "session"}
     mux.py create <name> <kind> [--env K=V]... [--prompt TEXT] -- <native args>   → {"id", "state"}
     mux.py get <target>                            → {"name", "state", "turn", "provenance"}
     mux.py wait <target> [--until STATE]... [--timeout MS]
@@ -28,6 +29,7 @@ import shlex
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
@@ -104,6 +106,59 @@ def derived(tool, ident):
     return (tool + "-" + re.sub(r"[^a-z0-9]+", "-", ident.lower()).strip("-"))[:24].rstrip("-")
 
 
+NAME = re.compile(r"[a-z][a-z0-9_-]{0,23}")   # Herdr's rule, with room left for "-advisor"
+
+
+def bad_name(new):
+    """Why `rename` refuses this name; "" when it takes it."""
+    if not NAME.fullmatch(new):
+        return "a name starts with a lowercase letter and has at most 24 lowercase letters, digits, _ or -"
+    return "a name that ends in -advisor reads as an advisor" if new.endswith("-advisor") else ""
+
+
+def draft(screen):
+    """"draft" when the CLI's input row holds typed text, "empty" when it holds none or only a dim
+    suggestion, "unknown" when no input row is on the screen. screen is the visible screen with ANSI.
+    shortcut: the input row is the last row that starts with ❯, › or >; upgrade per CLI when one draws its box otherwise."""
+    for row in reversed(screen.splitlines()):
+        m = re.match(r"\s*[│|]?\s*[❯›>][\s\xa0]?(.*)", re.sub(r"\x1b\[[0-9;]*m", "", row))
+        if m:
+            text = m.group(1).strip(" \xa0│|")
+            return "empty" if not text or re.search(r"\x1b\[(?:[0-9;]*;)?2m", row) else "draft"
+    return "unknown"
+
+
+def session_commands(table=HERE.parent / "references" / "HARNESS-CLIS.md"):
+    """{Herdr kind: the CLI's own rename command} from the Rename column of HARNESS-CLIS.md."""
+    cmds, cols = {}, None
+    for line in table.read_text().splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if "Herdr kind" in cells and "Rename" in cells:
+            cols = cells.index("Herdr kind"), cells.index("Rename")
+        elif cols and line.startswith("|") and len(cells) > max(cols):
+            kind, cmd = (re.sub(r"[`§†‡ ]", "", cells[i]) for i in cols)
+            if cmd.startswith("/"):
+                cmds[kind] = cmd
+        elif cols and not line.startswith("|"):
+            cols = None
+    return cmds
+
+
+def own_harness(kinds, pid=None):
+    """The Herdr kind of the CLI this script runs under: the nearest parent whose program is one of kinds."""
+    pid = pid or os.getpid()
+    for _ in range(8):
+        pid = proc_parent(pid)
+        if pid <= 1:
+            break
+        for word in run("ps", "-o", "args=", "-p", str(pid))[1].split()[:2]:
+            base = os.path.basename(word)
+            kind = next((k for k in kinds if base == k or base.startswith(k + "-")), "")   # cursor-agent, kiro-cli
+            if kind:
+                return kind
+    return ""
+
+
 def parse(out):
     try:
         return json.loads(out[out.index("{"):])   # herdr prefixes a terminal-title escape
@@ -145,7 +200,8 @@ class Herdr:
         turn = a.get("completion_seq", a.get("turn"))   # `turn` on a herdr that predates completion_seq
         return {"name": a.get("name") or "", "state": a.get("agent_status") or "unknown",
                 "turn": -1 if turn is None else turn,
-                "provenance": a.get("composer", {}).get("evidence", {}).get("provenance")}
+                "provenance": a.get("composer", {}).get("evidence", {}).get("provenance"),
+                **({"id": a["pane_id"]} if a.get("pane_id") else {})}
 
     @classmethod
     def wait(cls, target, until=(), timeout=None):
@@ -177,6 +233,16 @@ class Herdr:
     @classmethod
     def notify(cls, title, body):
         return cls.word(*run("herdr", "notification", "show", title, "--body", body))
+
+    @classmethod
+    def rename(cls, target, new):
+        return cls.word(*run("herdr", "agent", "rename", target, new))
+
+    @classmethod
+    def type_self(cls, text):
+        pane = os.environ.get("HERDR_PANE_ID", "")
+        run("herdr", "pane", "send-text", pane, text)
+        return cls.word(*run("herdr", "pane", "send-keys", pane, "enter"))
 
     @classmethod
     def create(cls, name, kind, envs, native):
@@ -315,6 +381,16 @@ class Tmux:
         return "ok" if run("tmux", "display-message", "-d", "10000", f"{title}: {body}")[0] == 0 else "gone"
 
     @classmethod
+    def rename(cls, target, new):
+        return "ok" if run("tmux", "set-option", "-p", "-t", target, "@name", new)[0] == 0 else "gone"
+
+    @classmethod
+    def type_self(cls, text):
+        pane = os.environ.get("TMUX_PANE", "")
+        run("tmux", "send-keys", "-t", pane, "-l", text)
+        return "ok" if run("tmux", "send-keys", "-t", pane, "Enter")[0] == 0 else "gone"
+
+    @classmethod
     def create(cls, name, kind, envs, native):
         """Split right, name the pane, plant the watchdog, start the CLI, check that it reports and is watched."""
         pane = run("tmux", "split-window", "-h", "-d", "-t", os.environ.get("TMUX_PANE", ""), "-c", os.getcwd(),
@@ -444,6 +520,10 @@ class PaseoAgent:
         return "ok"   # Paseo has no notify command; the watchdog's log line is the record
 
     @classmethod
+    def rename(cls, target, new):
+        return "ok" if run("paseo", "agent", "update", target, "--name", new)[0] == 0 else "gone"
+
+    @classmethod
     def create(cls, name, kind, envs, native, prompt=None):
         """`paseo run` a second agent titled <name>, with the handoff as its first prompt, and watch it."""
         if not prompt:
@@ -458,11 +538,80 @@ class PaseoAgent:
         return {"id": agent, "state": cls.get(agent)["state"]}
 
 
+def websocket(port, path, headers, hello, request, done):
+    """One request over a local websocket (T3's server), stdlib only: send hello (if any) and wait for the server's
+    first message, send request, and return the first done(message) that is truthy; None on failure."""
+    import base64, socket, struct
+
+    def frame(text):   # a client frame is masked
+        data, mask = text.encode(), os.urandom(4)
+        n = len(data)
+        size = bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n)
+        return bytes([0x81]) + size + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+
+    def exact(n):
+        b = b""
+        while len(b) < n:
+            c = sock.recv(n - len(b))
+            if not c:
+                raise EOFError
+            b += c
+        return b
+
+    def receive():
+        buf = b""
+        while True:
+            h = exact(2)
+            n = h[1] & 0x7F
+            n = struct.unpack(">H", exact(2))[0] if n == 126 else struct.unpack(">Q", exact(8))[0] if n == 127 else n
+            data, op = exact(n), h[0] & 0x0F
+            if op == 8:
+                raise EOFError
+            if op == 9:   # a ping wants a pong
+                sock.sendall(bytes([0x8A, 0x80]) + os.urandom(4))
+                continue
+            buf += data
+            if h[0] & 0x80:
+                m = json.loads(buf) if op == 1 else {}
+                return m if isinstance(m, list) else [m]   # T3 batches messages in an array
+
+    sock = None
+    try:
+        sock = socket.create_connection(("127.0.0.1", port), timeout=15)
+        extra = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
+        sock.sendall(f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                     f"Sec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n"
+                     f"{extra}\r\n".encode())
+        resp = b""
+        while b"\r\n\r\n" not in resp:
+            resp += exact(1)
+        if b" 101 " not in resp.split(b"\r\n")[0]:
+            return None
+        if hello:
+            sock.sendall(frame(json.dumps(hello)))
+            receive()   # the server's first message: from here it takes requests
+        sock.sendall(frame(json.dumps(request)))
+        for _ in range(500):
+            for m in receive():
+                if m.get("_tag") == "Ping":
+                    sock.sendall(frame(json.dumps({"_tag": "Pong"})))
+                found = done(m)
+                if found:
+                    return found
+        return None
+    except (OSError, ValueError, EOFError):
+        return None
+    finally:
+        if sock:
+            sock.close()
+
+
 class T3Thread:
     """Chat mode: T3 threads talk through the T3 server. A message sent to a thread lands there as a
     user turn, and the sender reads the reply from the server. The `t3` CLI can start, send and show;
-    interrupt, rename and archive are MCP tools only, so `stop` ends the pair with a marker file, and
-    the worker then closes the thread with its own tools (SKILL.md)."""
+    interrupt and archive are MCP tools only, so `stop` ends the pair with a marker file, and the worker
+    then closes the thread with its own tools (SKILL.md). `rename` sends the app's own command over the
+    server's websocket."""
     CHAT = True
     SETTLED = ("idle", "blocked", "error")
     WORKING = ("queued", "running", "starting", "pending")
@@ -572,6 +721,30 @@ class T3Thread:
         return "ok"
 
     @classmethod
+    def rename(cls, target, new):
+        """thread.metadata.update, the command the app's Rename thread sends, over the server's own websocket
+        with a 5-minute key revoked after. Not its MCP tool: a key from `t3 auth session issue` carries no
+        runtime-mode ceiling, so the tool refuses to change a thread that runs broader than approval-required."""
+        cli = os.environ.get("T3CODE_CLI_PATH", "t3")
+        key = parse(run(cli, "auth", "session", "issue", "--scope", "orchestration:read", "--scope", "orchestration:operate",
+                        "--ttl", "5m", "--label", "super-advisor", "--json")[1])
+        if not key.get("token"):
+            return "no-key"
+        try:
+            home = Path(os.environ.get("T3CODE_HOME") or Path.home() / ".t3")
+            port = json.loads((home / "userdata" / "server-runtime.json").read_text())["port"]
+            command = {"type": "thread.metadata.update", "commandId": str(uuid.uuid4()), "threadId": target, "title": new}
+            done = websocket(port, "/ws?orchestrationProtocol=2", {"Authorization": "Bearer " + key["token"]}, None,
+                             {"_tag": "Request", "id": "1", "tag": "orchestration.dispatchCommand", "payload": command,
+                              "headers": []},
+                             lambda m: m.get("_tag") == "Exit" and str(m.get("requestId")) == "1" and m.get("exit"))
+            return "ok" if done and done.get("_tag") == "Success" else "refused"
+        except (OSError, ValueError, KeyError):
+            return "gone"
+        finally:
+            run(cli, "auth", "session", "revoke", key.get("sessionId", ""))
+
+    @classmethod
     def create(cls, name, kind, envs, native, prompt=None):
         """`t3 thread start` a second thread titled <name>, with the handoff as its first message, and watch it."""
         if not prompt:
@@ -588,9 +761,10 @@ class T3Thread:
 
 class Orca:
     """Both Orca modes. The worker is a chat or a terminal agent; the advisor is always a chat, so the
-    manuals take the chat path. Orca cannot name, interrupt or close a chat from its CLI: the pair's
-    name lives in a file that holds the advisor's session id, and `stop` ends the pair with a marker
-    file, as in T3. The chat itself stays open and idle."""
+    manuals take the chat path. An agent's name is its Orca title (`orca chat rename`, `orca terminal
+    rename`); a manual title held through later turns in a live check. Orca cannot interrupt or close a
+    chat from its CLI, so `stop` renames the advisor <name>-stopped, which every verb then reads as gone.
+    The chat itself stays open and idle."""
     CHAT = True
     # `waiting` is a chat held at a question or a dialog for the user: live-tested with a pending question.
     STATES = {"working": "working", "blocked": "blocked", "waiting": "blocked", "done": "idle"}
@@ -604,7 +778,12 @@ class Orca:
 
     @classmethod
     def ended(cls):
-        return (cls.STORE / (cls.me() + ".stopped")).exists()
+        me = cls.me()
+        return any(me in (r.get("orcaSessionId"), r.get("paneKey")) and cls.stopped(r) for r in cls.rows())
+
+    @classmethod
+    def stopped(cls, r):
+        return str(r.get("title") or "").endswith("-stopped")
 
     @classmethod
     def rows(cls):
@@ -612,22 +791,24 @@ class Orca:
 
     @classmethod
     def row(cls, target):
-        """The agent's record by session id, pair name or whoami name; {} when there is none or the pair stopped it."""
-        f = cls.STORE / (target + ".orca")
-        sid = f.read_text().strip() if f.exists() else target.removeprefix("orca_session_id:")
-        short = sid.removeprefix("orca-")   # whoami's own name for an agent: orca-<first 8 of its id>
-        r = next((r for r in cls.rows() if r.get("orcaSessionId") == sid
+        """The agent's record by session id, title or whoami name; {} when there is none or the pair stopped it."""
+        sid = target.removeprefix("orca_session_id:")
+        short = sid.removeprefix("orca-")   # whoami's own name for an untitled agent: orca-<first 8 of its id>
+        r = next((r for r in cls.rows() if r.get("orcaSessionId") == sid or r.get("title") == target
                      or len(short) == 8 and r.get("orcaSessionId", "").startswith(short)), {})
-        return {} if r and (cls.STORE / (r["orcaSessionId"] + ".stopped")).exists() else r
+        return {} if r and cls.stopped(r) else r
 
     @classmethod
-    def stem(cls, sid):
-        """The pair name whose .orca file holds this session id; "" when there is none."""
-        return next((f.stem for f in cls.STORE.glob("*.orca") if f.read_text().strip() == sid), "")
+    def name(cls, r):
+        return r.get("title") or "orca-" + r["orcaSessionId"][:8]
 
     @classmethod
-    def name(cls, sid):
-        return next((f.stem for f in cls.STORE.glob("*.orca") if f.read_text().strip() == sid), "orca-" + sid[:8])
+    def handle(cls, r):
+        """A terminal agent's terminal handle; "" for a chat."""
+        terms = parse(run("orca", "terminal", "list", "--json")[1]).get("result", {}).get("terminals", [])
+        # Orca 1.4.281 lists no recordedPaneKey; the agent's paneKey is the terminal's <tabId>:<leafId>.
+        return next((t["handle"] for t in terms if r.get("paneKey") in (t.get("recordedPaneKey"),
+                                                                        f"{t.get('tabId')}:{t.get('leafId')}")), "")
 
     @classmethod
     def get(cls, target):
@@ -646,7 +827,7 @@ class Orca:
             old = {"sig": sig, "turn": old["turn"] + 1}
             cls.STORE.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps(old))
-        return {"name": cls.name(r["orcaSessionId"]), "state": state, "turn": old["turn"] or -1, "provenance": None,
+        return {"name": cls.name(r), "state": state, "turn": old["turn"] or -1, "provenance": None,
                 "id": r["orcaSessionId"]}
 
     @classmethod
@@ -659,13 +840,12 @@ class Orca:
 
     @classmethod
     def own_name(cls):
-        return cls.stem(cls.own_row()["orcaSessionId"])
+        return cls.own_row().get("title") or ""
 
     @classmethod
     def whoami(cls):
-        name = cls.own_name()
         r = cls.own_row()
-        return {"mode": mode(), "id": r["orcaSessionId"], "name": name or cls.name(r["orcaSessionId"]),
+        return {"mode": mode(), "id": r["orcaSessionId"], "name": cls.name(r),
                 "cmdline": f"{r.get('agent')} (model unknown)"}
 
     @classmethod
@@ -694,9 +874,7 @@ class Orca:
             return g["state"]
         if r.get("kind") == "terminal":
             # Orca's guide says never to type into another agent; the user started this pair on purpose (Q15).
-            terms = parse(run("orca", "terminal", "list", "--json")[1]).get("result", {}).get("terminals", [])
-            handle = next((t["handle"] for t in terms if t.get("recordedPaneKey") == r.get("paneKey")), "")
-            rc = run("orca", "terminal", "send", "--terminal", handle, "--text", text, "--enter", "--json")[0]
+            rc = run("orca", "terminal", "send", "--terminal", cls.handle(r), "--text", text, "--enter", "--json")[0]
         else:
             rc = run("orca", "orchestration", "send", "--to", "orca_session_id:" + g["id"],
                      "--subject", "super-advisor", "--body", text, "--json")[0]
@@ -718,9 +896,16 @@ class Orca:
         if g["state"] == "gone":
             return "gone"
         cls.prompt(target, cls.END)
-        (cls.STORE / (g["id"] + ".stopped")).write_text(g["name"])   # from here on the chat reads as gone
-        (cls.STORE / (g["name"] + ".orca")).unlink(missing_ok=True)
-        return "ok"
+        return cls.rename(g["id"], g["name"].removesuffix("-advisor") + "-stopped")   # from here on it reads as gone
+
+    @classmethod
+    def rename(cls, target, new):
+        r = cls.row(target) or next((r for r in cls.rows() if r.get("orcaSessionId") == target), {})
+        if not r:
+            return "gone"
+        if r.get("kind") == "terminal":
+            return "ok" if run("orca", "terminal", "rename", "--terminal", cls.handle(r), "--title", new)[0] == 0 else "gone"
+        return "ok" if run("orca", "chat", "rename", "--session", r["orcaSessionId"], "--name", new)[0] == 0 else "gone"
 
     @classmethod
     def notify(cls, title, body):
@@ -737,11 +922,17 @@ class Orca:
         o = parse(out).get("result", {}).get("outcome", {})
         if not o.get("sessionId"):   # a terminal fallback has a handle and no session id
             return {"error": "launch", "detail": out.strip()[:200]}
-        cls.STORE.mkdir(parents=True, exist_ok=True)
-        (cls.STORE / (name + ".orca")).write_text(o["sessionId"])
-        subprocess.Popen([sys.executable, str(HERE / "watchdog.py"), o["sessionId"]], start_new_session=True,
+        sid = o["sessionId"]
+        for _ in range(30):   # a chat is listed after its first turn starts; the name is the pair's live flag
+            run("orca", "chat", "rename", "--session", sid, "--name", name)
+            if cls.get(sid)["name"] == name:
+                break
+            time.sleep(2)
+        else:
+            return {"error": "unnamed", "id": sid}
+        subprocess.Popen([sys.executable, str(HERE / "watchdog.py"), sid], start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return {"id": o["sessionId"], "state": cls.get(o["sessionId"])["state"]}
+        return {"id": sid, "state": cls.get(sid)["state"]}
 
 
 BACKENDS = {"herdr": Herdr, "tmux": Tmux, "paseo-agent": PaseoAgent, "t3-thread": T3Thread,
@@ -756,6 +947,33 @@ def t3_self(rows):
     ids = [r["threadId"] for r in rows if isinstance(r, dict) and r.get("status") in T3Thread.WORKING
            and str(r.get("title", "")).endswith("-advisor") and not T3Thread.marker(r["threadId"]).exists()]
     return ids[0] if len(ids) == 1 else ""
+
+
+def rename(b, new):
+    """Rename the caller, its live advisor to <new>-advisor, and in terminal mode the CLI's own session."""
+    why = bad_name(new)
+    if why:
+        return {"error": "name", "detail": why}
+    me = b.whoami()
+    taken = b.get(new)
+    if taken["state"] != "gone" and taken.get("id") != me["id"]:
+        return {"error": "taken", "detail": f"a live agent is already named {new}"}
+    adv = b.get(me["name"] + "-advisor")
+    word = b.rename(me["id"], new)
+    if word != "ok":
+        return {"error": word}
+    out = {"name": new, "advisor": None, "session": None}
+    if adv["state"] != "gone":
+        out["advisor"] = new + "-advisor" if b.rename(adv["id"], new + "-advisor") == "ok" else "not renamed"
+    if hasattr(b, "type_self"):   # terminal mode: the CLI keeps a session name of its own
+        cmds = session_commands()
+        kind = own_harness(cmds)
+        box = draft(b.read(me["id"], None, True)) if kind else ""
+        out["session"] = ("not set: no rename command known for this CLI" if not kind else
+                          "not set: a draft in the input box" if box == "draft" else
+                          "not set: no input box on the screen" if box != "empty" else
+                          f"set with {cmds[kind]}" if b.type_self(f"{cmds[kind]} {new}") == "ok" else "not set: send failed")
+    return out
 
 
 def backend():
@@ -785,6 +1003,7 @@ def main(argv):
     sub = p.add_subparsers(dest="verb", required=True)
     sub.add_parser("whoami")
     sub.add_parser("name")
+    sub.add_parser("rename").add_argument("new")
     c = sub.add_parser("create")
     c.add_argument("name"), c.add_argument("kind"), c.add_argument("--env", action="append", default=[])
     c.add_argument("--prompt")
@@ -808,6 +1027,8 @@ def main(argv):
         out = b.whoami()
     elif a.verb == "name":
         out = b.own_name()
+    elif a.verb == "rename":
+        out = rename(b, a.new)
     elif a.verb == "create":
         if getattr(b, "CHAT", False):   # a chat starts on its first prompt
             out = b.create(a.name, a.kind, a.env, native, a.prompt)

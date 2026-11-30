@@ -1,7 +1,7 @@
 {
   "name": "skills",
   "displayName": "OpenSWE Skills",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "OpenSWE's agent skills: log-decisions (a DECISIONS.md journal of the calls the spec didn't settle), lessons (a LESSONS.md ledger that turns review findings into code standards), super-advisor (pair a worker agent in a terminal multiplexer or an ADE with a stronger advisor model), and distill-prompt (turn a session into one reusable prompt).",
   "author": {
     "name": "soulmachine"

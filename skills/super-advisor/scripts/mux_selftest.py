@@ -193,12 +193,13 @@ assert not X.ended()
 os.environ["T3CODE_THREAD_ID"] = "mcp:t1"
 assert X.ended()
 
-# 6. The Orca translation, both modes. `orca agent list` serves the rows; the pair's name is a file.
+# 6. The Orca translation, both modes. `orca agent list` serves the rows; an agent's name is its title.
 X = mux.Orca
 X.STORE = pathlib.Path(tempfile.mkdtemp())
 os.environ["ORCA_AGENT_SESSION_ID"] = "aaaaaaaa-1"
 agents = lambda *rows: (0, json.dumps({"result": {"agents": [
-    {"orcaSessionId": i, "kind": k, "state": st, "updatedAt": u, "paneKey": "pk-" + i, "agent": "claude"} for i, k, st, u in rows]}}))
+    {"orcaSessionId": r[0], "kind": r[1], "state": r[2], "updatedAt": r[3], "paneKey": "pk-" + r[0], "agent": "claude",
+     "title": r[4] if len(r) > 4 else ""} for r in rows]}}))
 adv, wrk = ("bbbbbbbb-2", "chat", "done", 1), ("cccccccc-3", "terminal", "working", 1)
 
 replies[:] = [agents(adv, wrk)]
@@ -215,6 +216,13 @@ assert X.keys("bbbbbbbb-2", "enter") == "unsupported"
 assert X.create("w-advisor", "claude/sonnet", [], []) == {"error": "prompt-required"}
 replies[:] = [(0, json.dumps({"result": {"outcome": {"kind": "terminal", "handle": "term_1"}}}))]   # chat refused: a terminal fallback
 assert X.create("w-advisor", "claude/sonnet", [], [], "hi")["error"] == "launch"
+# create names the chat, and watches it only once the name shows: the name is the pair's live flag
+pop, mux.subprocess.Popen = mux.subprocess.Popen, lambda *a, **k: None
+calls.clear(); replies[:] = [(0, json.dumps({"result": {"outcome": {"sessionId": "dddddddd-4"}}})), (0, ""),
+                             agents(("dddddddd-4", "chat", "working", 1, "w-advisor"))] + [agents(("dddddddd-4", "chat", "working", 1, "w-advisor"))] * 2
+assert X.create("w-advisor", "claude/sonnet", [], [], "hi") == {"id": "dddddddd-4", "state": "working"}, calls
+assert calls[1] == "orca chat rename --session dddddddd-4 --name w-advisor", calls
+mux.subprocess.Popen = pop
 
 # a chat is prompted by an inter-agent message; a terminal agent has the text typed into its terminal
 calls.clear(); replies[:] = [agents(adv, wrk), agents(adv, wrk)]
@@ -225,17 +233,35 @@ calls.clear(); replies[:] = [agents(adv, wrk), agents(adv, wrk),
                              (0, json.dumps({"result": {"terminals": [{"handle": "term_9", "recordedPaneKey": "pk-cccccccc-3"}]}}))]
 assert X.prompt("cccccccc-3", "go") == "ok" and calls[-1] == "orca terminal send --terminal term_9 --text go --enter --json", calls
 
-# stop: Orca cannot close a chat, so the name file goes and a marker makes the chat read as gone
-(X.STORE / "w-advisor.orca").write_text("bbbbbbbb-2")
+# stop: Orca cannot close a chat, so stop renames it <name>-stopped, which reads as gone
+adv = ("bbbbbbbb-2", "chat", "done", 1, "w-advisor")
 replies[:] = [agents(adv, wrk)]
 assert X.get("w-advisor")["name"] == "w-advisor"
-calls.clear(); replies[:] = [agents(adv, wrk)] * 3
-assert X.stop("w-advisor") == "ok" and "this pair has ended" in calls[-1], calls
-replies[:] = [agents(adv, wrk)]
-assert X.get("bbbbbbbb-2")["state"] == "gone" and not (X.STORE / "w-advisor.orca").exists()
+calls.clear(); replies[:] = [agents(adv, wrk)] * 3 + [(0, "")] + [agents(adv, wrk)]
+assert X.stop("w-advisor") == "ok", calls
+assert "this pair has ended" in calls[-3] and calls[-1] == "orca chat rename --session bbbbbbbb-2 --name w-stopped", calls
+stopped = ("bbbbbbbb-2", "chat", "done", 1, "w-stopped")
+replies[:] = [agents(stopped, wrk)]
+assert X.get("bbbbbbbb-2")["state"] == "gone"
+replies[:] = [agents(stopped, wrk)]
 assert not X.ended()
 os.environ["ORCA_AGENT_SESSION_ID"] = "bbbbbbbb-2"
+replies[:] = [agents(stopped, wrk)]
 assert X.ended()
+# rename: a chat by `orca chat rename`, a terminal agent by `orca terminal rename` on its handle
+calls.clear(); replies[:] = [agents(adv, wrk), (0, "")]
+assert X.rename("bbbbbbbb-2", "v-advisor") == "ok" and calls[-1] == "orca chat rename --session bbbbbbbb-2 --name v-advisor"
+calls.clear(); replies[:] = [agents(adv, wrk), (0, json.dumps({"result": {"terminals": [{"handle": "term_9", "recordedPaneKey": "pk-cccccccc-3"}]}})), (0, "")]
+assert X.rename("cccccccc-3", "v") == "ok" and calls[-1] == "orca terminal rename --terminal term_9 --title v", calls
+row = {"orcaSessionId": "cccccccc-3", "kind": "terminal", "state": "done", "paneKey": "tab1:leaf1", "title": "w"}
+calls.clear(); replies[:] = [(0, json.dumps({"result": {"agents": [row]}})), (0, json.dumps({"result": {"terminals": [
+    {"handle": "term_8", "tabId": "tab1", "leafId": "leaf1"}]}})), (0, "")]                      # no recordedPaneKey: tabId:leafId
+assert X.rename("cccccccc-3", "v") == "ok" and calls[-1] == "orca terminal rename --terminal term_8 --title v", calls
+# name is Orca's own title as it stands, a slug or not; only rename's input must be a slug
+replies[:] = [agents(adv, ("cccccccc-3", "terminal", "done", 1, "Fix the login bug"))]
+os.environ["ORCA_AGENT_SESSION_ID"], sid0 = "cccccccc-3", os.environ.get("ORCA_AGENT_SESSION_ID")
+assert X.own_name() == "Fix the login bug" and mux.bad_name("Fix the login bug")
+os.environ["ORCA_AGENT_SESSION_ID"] = sid0
 
 # An unnamed worker: whoami derives its name from its id, so the advisor is always <name>-advisor.
 assert [mux.derived(t, i) for t, i in [("herdr", "w8S:p2"), ("tmux", "%12"), ("paseo", "4a074d57"), ("t3", "0017a257")]] == \
@@ -272,14 +298,13 @@ assert mux.T3Thread.own_name() == "" and mux.T3Thread.whoami()["name"] == "t3-00
 mux.T3Thread.show = classmethod(lambda cls, i: {"threadId": "0017a257-9f", "title": "w"})
 assert mux.T3Thread.own_name() == "w"
 mux.T3Thread.show = ts
-os.environ["ORCA_AGENT_SESSION_ID"] = "cccccccc-3"                           # no .orca file holds the worker's id
+os.environ["ORCA_AGENT_SESSION_ID"] = "cccccccc-3"                           # an untitled worker
 replies[:] = [agents(adv, wrk)]
 assert mux.Orca.own_name() == ""
-replies[:] = [agents(adv, wrk)] * 2
-assert mux.Orca.whoami()["name"] == "orca-cccccccc"
-(X.STORE / "w-advisor.orca").write_text("cccccccc-3")
 replies[:] = [agents(adv, wrk)]
-assert mux.Orca.own_name() == "w-advisor"
+assert mux.Orca.whoami()["name"] == "orca-cccccccc"
+replies[:] = [agents(adv, ("cccccccc-3", "terminal", "done", 1, "w"))]
+assert mux.Orca.own_name() == "w"
 # the verb: one line, exit 0 even when empty
 import contextlib, io
 mb, mux.backend = mux.backend, lambda: mux.Tmux
@@ -289,5 +314,71 @@ with contextlib.redirect_stdout(buf):
     assert mux.main(["name"]) == 0
 assert buf.getvalue() == "\n", buf.getvalue()
 mux.Tmux.get, mux.backend = tg, mb
+
+# 7. rename: the name rule, the draft check, the Rename column, and the order of the writes.
+assert mux.bad_name("w2_x-y") == "" and all(mux.bad_name(n) for n in ["", "W", "2w", "w x", "a" * 25, "w-advisor"])
+claude = lambda box: "\x1b[38;2;1;2;3m────\x1b[0m\n\x1b[0m\x1b[38;2;135;140;165m❯\xa0" + box + "\x1b[0m\n  ⏵⏵ bypass"
+assert mux.draft(claude("")) == "empty" and mux.draft(claude("fix the bug")) == "draft"
+assert mux.draft(claude("\x1b[2mtry the tests\x1b[0m")) == "empty"                  # a dim suggestion is no draft
+assert mux.draft("no input row here") == "unknown"
+cmds = mux.session_commands()
+assert cmds["claude"] == "/rename" and cmds["pi"] == "/name" and "kimi" not in cmds, cmds
+tree = {9: (8, "zsh -c x"), 8: (7, "/usr/local/bin/cursor-agent --x"), 7: (1, "launchd")}
+pp, mux.proc_parent = mux.proc_parent, lambda p: tree.get(p, (0,))[0]
+calls.clear(); replies[:] = [(0, tree[8][1])]
+assert mux.own_harness({"cursor": "/rename"}, 9) == "cursor"
+mux.proc_parent = pp
+
+
+class Fake:
+    """A terminal-mode backend: a worker w (id p1) with a live advisor w-advisor (id p2)."""
+    names, sent, screen = {"p1": "w", "p2": "w-advisor"}, [], claude("")
+
+    @classmethod
+    def whoami(cls):
+        return {"id": "p1", "name": cls.names["p1"]}
+
+    @classmethod
+    def get(cls, target):
+        i = next((i for i, n in cls.names.items() if target in (i, n)), "")
+        return {"id": i, "name": cls.names[i], "state": "idle"} if i else {"name": "", "state": "gone"}
+
+    @classmethod
+    def rename(cls, target, new):
+        cls.names[target] = new
+        return "ok"
+
+    @classmethod
+    def read(cls, target, lines, ansi):
+        return cls.screen
+
+    @classmethod
+    def type_self(cls, text):
+        cls.sent.append(text)
+        return "ok"
+
+
+oh, mux.own_harness = mux.own_harness, lambda kinds, pid=None: "claude"
+assert mux.rename(Fake, "w-advisor")["error"] == "name"
+assert "error" not in mux.rename(Fake, "w")                                          # its own name is not taken
+Fake.sent.clear()
+Fake.names = {"p1": "w", "p2": "w-advisor", "p3": "v"}
+assert mux.rename(Fake, "v")["error"] == "taken"
+Fake.names = {"p1": "w", "p2": "w-advisor"}
+assert mux.rename(Fake, "v") == {"name": "v", "advisor": "v-advisor", "session": "set with /rename"}
+assert Fake.names == {"p1": "v", "p2": "v-advisor"} and Fake.sent == ["/rename v"]
+Fake.screen = claude("my draft")
+assert mux.rename(Fake, "u")["session"] == "not set: a draft in the input box" and Fake.sent == ["/rename v"]
+Fake.screen = claude("")
+del Fake.type_self                                                                    # agent mode: no session step
+assert mux.rename(Fake, "t") == {"name": "t", "advisor": "t-advisor", "session": None}
+mux.own_harness = oh
+# each tool's own rename command
+calls.clear(); replies[:] = [(0, "{}"), (0, ""), (0, "")]
+assert [mux.Herdr.rename("w8S:p2", "v"), mux.Tmux.rename("%12", "v"), mux.PaseoAgent.rename("a1", "v")] == ["ok"] * 3
+assert calls == ["herdr agent rename w8S:p2 v", "tmux set-option -p -t %12 @name v", "paseo agent update a1 --name v"], calls
+calls.clear()
+mux.Herdr.type_self("/rename v")
+assert calls == ["herdr pane send-text w8S:p2 /rename v", "herdr pane send-keys w8S:p2 enter"], calls
 
 print("ok")

@@ -1,8 +1,8 @@
 # Verbs and modes
 
 `mux.py` is the one script that `SKILL.md`, `ADVISOR.md` and `watchdog.py`
-call. It has ten verbs and translates each to the tool the worker runs in.
-This file is the map: the terms, how the mode is found, and the ten verbs in
+call. It has eleven verbs and translates each to the tool the worker runs in.
+This file is the map: the terms, how the mode is found, and the eleven verbs in
 each mode.
 
 ## Terms
@@ -72,6 +72,7 @@ agent-mode advisor's watchdog is a detached process that the worker starts.
 |---|---|---|
 | `whoami` | Detect the mode. Print the caller's own id, its name, and its command line or model. An unnamed caller gets `<tool>-<id>` as its name. | worker |
 | `name` | Print the caller's own registered name on one line, or an empty line when it has none; `whoami` derives its `<tool>-<id>` name from that empty answer. | worker |
+| `rename` | Rename the caller, and its live advisor to `<new>-advisor` in the same call, so `name` prints the new name. In terminal mode it then types the CLI's own rename command (the *Rename* column of `HARNESS-CLIS.md`) into the CLI's input box, unless the box holds a draft. A new name starts with a lowercase letter, has at most 24 lowercase letters, digits, `_` or `-`, does not end in `-advisor`, and no other live agent has it; `rename` refuses any other, and never converts one. | worker, user |
 | `create` | Make the advisor under the name `<worker>-advisor`, start its watchdog, launch the chosen model, print the advisor's id. | worker |
 | `get` | Print one target's name, state (`working`, `idle`, `done`, `blocked`, `unknown`, `gone`), turn number and prompt provenance. | advisor, watchdog |
 | `wait` | Block until the target settles, or until a named state, with a timeout. | advisor, watchdog |
@@ -91,7 +92,8 @@ cells name both halves.
 | Verb | `tmux` | `herdr` | `paseo-terminal` | `orca-terminal` |
 |---|---|---|---|---|
 | `whoami` | `$TMUX_PANE`; model from own process args | `$HERDR_PANE_ID` + `agent get`; command line from `pane process-info` | `$PASEO_TERMINAL_ID`; model from own process args | the `orca agent list --json` row whose `paneKey` is `$ORCA_PANE_KEY`; listed only after the agent's first turn; model unknown |
-| `name` | `#{@name}` of `$TMUX_PANE`; refused as `whoami` is without program status | `agent get $HERDR_PANE_ID` → `result.agent.name` | none (gate failed) | the stem of the `.orca` file that holds its own session id; none, so empty, for a worker |
+| `name` | `#{@name}` of `$TMUX_PANE`; refused as `whoami` is without program status | `agent get $HERDR_PANE_ID` → `result.agent.name` | none (gate failed) | the `title` of its own row in `orca agent list --json` |
+| `rename` | `set-option -p @name` on `$TMUX_PANE` | `agent rename $HERDR_PANE_ID <name>` | none (gate failed) | `orca terminal rename --terminal $ORCA_TERMINAL_HANDLE --title <name>` |
 | `create` | `split-window -h -d -c "$PWD"`, `set-option -p @name`, then `send-keys` the watchdog and the CLI | `pane split`, `pane run` the watchdog, `agent start` | as `paseo-agent` | as `orca-chat` |
 | `get` | `list-panes -a -F '#{pane_id} #{@name} #{pane_program_state} …'`; the turn is counted in the pane options `@mux_state` and `@mux_turn` | `agent get` | worker: **none** (gate failed). Advisor: as `paseo-agent` | as `orca-chat`, for both halves |
 | `wait` | poll `get` | `agent wait` | worker: poll `get`. Advisor: as `paseo-agent` | poll `get` every 2 s |
@@ -105,15 +107,16 @@ cells name both halves.
 
 | Verb | `paseo-agent` | `orca-chat` | `t3-thread` |
 |---|---|---|---|
-| `whoami` | `$PASEO_AGENT_ID`; model from `paseo inspect --json` | `$ORCA_AGENT_SESSION_ID`; the name is `orca-<first 8 of the id>`; model unknown | `$T3CODE_THREAD_ID`; provider instance and model from `t3 thread show --json` |
-| `name` | `paseo inspect $PASEO_AGENT_ID --json` → `Name` | the stem of the `.orca` file that holds `$ORCA_AGENT_SESSION_ID`; empty for a worker | `t3 thread show $T3CODE_THREAD_ID --json` → `thread.title` |
-| `create` | `paseo run --no-wait --title <w>-advisor --provider <p>/<model> --mode <no-prompt mode> --thinking <e> --cwd "$PWD" "<handoff>"`, then the watchdog as a detached process | `orca agent launch --agent <id> --model <m> --effort <e> --surface chat --prompt "<handoff>"`; the id goes into the file `~/.cache/super-advisor/<w>-advisor.orca`, since Orca cannot name a chat; then the watchdog as a detached process | `t3 thread start <cwd> "<handoff>" --title <w>-advisor --provider <instance> --model <slug>`, then the watchdog as a detached process |
+| `whoami` | `$PASEO_AGENT_ID`; model from `paseo inspect --json` | `$ORCA_AGENT_SESSION_ID`; the name is the chat's title, or `orca-<first 8 of the id>` untitled; model unknown | `$T3CODE_THREAD_ID`; provider instance and model from `t3 thread show --json` |
+| `name` | `paseo inspect $PASEO_AGENT_ID --json` → `Name` | the `title` of its own row in `orca agent list --json` | `t3 thread show $T3CODE_THREAD_ID --json` → `thread.title` |
+| `rename` | `paseo agent update <id> --name <name>` | `orca chat rename --session <id> --name <name>` | `thread.metadata.update`, the command the app's Rename thread sends, over the server's websocket (`/ws?orchestrationProtocol=2`) with a 5-minute key from `t3 auth session issue`, revoked after |
+| `create` | `paseo run --no-wait --title <w>-advisor --provider <p>/<model> --mode <no-prompt mode> --thinking <e> --cwd "$PWD" "<handoff>"`, then the watchdog as a detached process | `orca agent launch --agent <id> --model <m> --effort <e> --surface chat --prompt "<handoff>"`, then `orca chat rename --session <id> --name <w>-advisor`, retried until the chat is listed with that title; then the watchdog as a detached process | `t3 thread start <cwd> "<handoff>" --title <w>-advisor --provider <instance> --model <slug>`, then the watchdog as a detached process |
 | `get` | `paseo inspect <id> --json` (`Status`, `PendingPermissions`); a turn is counted when a settled agent's `LastUsage` has changed | `orca agent list --json` (`working`; `blocked` and `waiting` read as blocked; `done` reads as idle); a turn is counted when a settled agent's `updatedAt` has changed | `t3 thread show <id> --json` (`status`, `activeRunId`, `pendingRequestCount`); the turn is `runCount`, less the run still active |
 | `wait` | poll `get` every 2 s | poll `get` every 2 s | poll `get` every 2 s |
 | `read` | `paseo logs <id> --filter text --tail N` | `orca agent read <id> --limit N` | `t3 thread show <id> --messages N` |
 | `prompt` | `paseo send <id> --no-wait --prompt "<text>"`; refused while a permission is pending | `orca orchestration send --to orca_session_id:<id> --subject super-advisor --body "<text>"`; it lands as a user turn in an inter-agent frame | `t3 thread send` |
 | `keys` | none | none | none |
-| `stop` | `paseo agent update --name <w>-stopped`, then `paseo archive --force`, which interrupts a running turn | one closing message, then a marker file and the name file's removal end the loop; the chat stays open and idle, because the CLI cannot close one | a marker file ends the loop (the thread reads as `gone`, the advisor's verbs refuse); then the worker calls MCP `t3_thread_interrupt` (`stop: true`) and `t3_thread_organize` (archive) |
+| `stop` | `paseo agent update --name <w>-stopped`, then `paseo archive --force`, which interrupts a running turn | one closing message, then `orca chat rename` to `<w>-stopped`, which every verb reads as `gone`; the chat stays open and idle, because the CLI cannot close one | a marker file ends the loop (the thread reads as `gone`, the advisor's verbs refuse); then the worker calls MCP `t3_thread_interrupt` (`stop: true`) and `t3_thread_organize` (archive) |
 | `notify` | log line | log line | log line |
 
 ## What the tables show
@@ -144,7 +147,11 @@ that fails its gate ships as "not supported", with the reason.
   OSC 7501 probe (it replies to the device-attributes query only), and
   `paseo terminal ls` shows no state. Paseo tracks a terminal agent through
   its own hooks, which the CLI does not expose. `mux.py` says so and tells the
-  user to start the worker as a Paseo agent.
+  user to start the worker as a Paseo agent. `name` and `rename` are refused
+  there too (Q102): the app's Rename (`terminal.rename.request` over the
+  daemon's websocket) sets the title, but the next title the program in the
+  pane sends replaces it (Claude Code's `✳ sa-pt2`), and the creation name
+  never changes, so `name` could not print the new name.
 - **`blocked` is live-tested in the three ADEs**: a pending permission in
   Paseo, a pending question in T3 Code, and Orca's `waiting` on a question
   each read as `blocked`, and `prompt` refuses to send into it.
@@ -154,9 +161,12 @@ that fails its gate ships as "not supported", with the reason.
 - **`orca-chat` and `orca-terminal`** (passed, with one point failed and
   worked around): a chat receives `orchestration send` as a user turn, also
   while it works, and a chat advisor ran shell commands with no permission
-  dialog. No CLI command stops, names or closes a chat, so `mux.py` keeps the
-  pair's name in a file and ends the pair with a marker file, as in T3 Code;
-  the advisor's chat stays open and idle for the user to close. With an
+  dialog. An agent's name is its Orca title (`orca chat rename`, `orca
+  terminal rename`); a manual title held through two later turns, for a chat
+  and for a terminal agent running Claude Code, and a rename does not move
+  `updatedAt`, so it is no turn. No CLI command stops or closes a chat, so
+  `stop` renames the advisor `<w>-stopped`, which reads as gone; the chat
+  stays open and idle for the user to close. With an
   `orca-terminal` worker, the advisor's text is typed in with `orca terminal
   send`, against Orca's own guide. A terminal agent is listed only after its
   first turn, so `whoami` fails before that.
@@ -165,6 +175,9 @@ that fails its gate ships as "not supported", with the reason.
   file, and the worker closes the advisor's thread with its own
   `t3_thread_interrupt` and `t3_thread_organize`. A T3 project must hold the
   worker's cwd, and `create` needs a provider instance and a model slug.
+  `rename` does not use the MCP tool `t3_thread_update`: a key from `t3 auth
+  session issue` carries no runtime-mode ceiling, so the tool refuses to
+  change a thread that runs broader than `approval-required`.
 - Verified: a Paseo terminal sets `TERM_PROGRAM=kitty` and
   `PASEO_TERMINAL_ID`; an Orca terminal agent has `TERM_PROGRAM=Orca`,
   `ORCA_TERMINAL_HANDLE` and `ORCA_PANE_KEY`, and no `ORCA_AGENT_SESSION_ID`;
