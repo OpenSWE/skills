@@ -897,3 +897,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** Choosing a dropdown item blind could run a destructive action that is not the removal; the advisor's rule leaves anything needing Frank's consent intact and reported.
 **Outcome:** applied
 **Ref:** super-advisor/DECISIONS.md Q104
+
+## Q106 — super-advisor/chooser-names-the-worker
+
+**Question:** What should the chooser do when the worker has no usable name?
+**Options considered:** keep the id-derived name (`herdr-w8s-p2`) silently; ask the user in the chooser (chosen).
+**Chosen:** When `mux name` prints nothing or a name that breaks the rule, the chooser's one `AskUserQuestion` dialog gets a last question, "Give this worker session a name": two descriptive names the worker writes from the work at hand, fitting the rule and free among live agents, the first Recommended, plus the dialog's built-in Other. In agent mode it is the second question; in the plain-text fallback, the last numbered one. The worker then runs `mux rename <name>` before `whoami` and `create`, so the advisor is `<name>-advisor`. A typed name that `rename` refuses gets one plain-text retry and is never converted. `derived()` stays as the fallback when no answer comes. Only `SKILL.md` changes; `whoami` already reads `own_name()`.
+**Decided-by:** user
+**Justification:** "add a third question 'Give this worker session a name' if `scripts/mux.py name` returns empty, generate two descriptive names as the two options, and the third option is to allow user to enter his own name. Then after we have the worker's name, we invoke `script/mux.py rename <new name>` to rename the worker first". Q1 to Q7 of the grill, all answered yes.
+**Outcome:** applied
+**Ref:** super-advisor/SKILL.md, Choose the advisor and Name. Proof: a live unnamed Claude Code (haiku) worker in Herdr ran `/super-advisor`, showed the three-question dialog (names `blue-writer`, `color-writer`, plus Other), took `blue-writer`, ran `mux rename blue-writer` before `create`, and `mux name` and `whoami` then printed `blue-writer` with the advisor `blue-writer-advisor`.

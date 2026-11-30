@@ -111,7 +111,13 @@ the effort rung and the arguments.
 model and effort from it by the flags in your CLI's `references/HARNESS-CLIS.md` row.
 Unreadable or `unknown`: you are the top row of your family.
 
-**Ask the user**, in one `AskUserQuestion` dialog with two questions:
+**Your own name.** Run `mux name`. When it prints nothing, or a name that
+breaks the rule under *Create or reuse the advisor* (a lowercase letter, then
+at most 23 lowercase letters, digits, `_` or `-`), the dialog below gets a
+last question to name you.
+
+**Ask the user**, in one `AskUserQuestion` dialog with two questions, plus
+the name question when it applies:
 
 1. *Advisor model*: the eligible rows from `references/MODELS.md`, best first, at most
    four; the first is your recommendation, the other-family row of highest
@@ -124,9 +130,20 @@ Unreadable or `unknown`: you are the top row of your family.
    would run (`codex: gpt-6-astra`), and a harness option that names a
    different model than the one chosen in question 1 is the user's answer
    to both.
+3. *Give this worker session a name*: two descriptive names you write from
+   the work at hand (the grill's topic or the user's request), each fitting
+   the name rule and not the name of a live agent, the first marked
+   "(Recommended)". The dialog's built-in *Other* lets the user type their
+   own; add no option for it.
 
-On a harness without that tool, write the same two questions as numbered
-options in plain text and end your turn; continue on the user's answer.
+In agent mode the dialog has no harness question, so the name is its second.
+On a harness without that tool, write the same questions as numbered options
+in plain text and end your turn; continue on the user's answer.
+
+**Rename yourself first**, before `whoami` and `create`: `mux rename <name>`.
+It also sets your CLI's own session name in terminal mode. When it refuses a
+name the user typed, show its reason and ask once more in plain text; never
+change the name yourself.
 
 **A dead advisor overrides the choice.** Before ending any turn while the pair
 is live, read its pane once: `mux read "$advisor"`.
@@ -152,7 +169,8 @@ the tell and the reset time it names.
 label is not an agent name. The advisor is `<worker-name>-advisor`: the watchdog planted
 below keeps its loop alive only under a name with that suffix. Names match
 `[a-z][a-z0-9_-]{0,31}`: shorten the base to at most 24 characters, and check
-for collisions. Unnamed, you get a name from your id (`herdr-w8s-p2`,
+for collisions. Unnamed, you are asked for a name in the chooser; with no
+answer, you get a name from your id (`herdr-w8s-p2`,
 `tmux-12`, `paseo-4a074d57`, `t3-0017a257`, `orca-c4021dc1`), the same after
 any restart, so use it as it stands.
 
