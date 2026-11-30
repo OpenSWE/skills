@@ -51,7 +51,10 @@ Agent mode: `paseo-agent`, `orca-chat` or `t3-thread`. A worker in a Paseo
 terminal is refused. When `whoami` prints `not supported`, tell the
 user and stop; on the grill trigger, say so in one line and proceed alone, as
 when no eligible model or CLI is installed or the advisor's model is at its
-quota. A trigger never stalls the work. In `herdr` mode, read
+quota. A trigger never stalls the work. Never get past a `mux` refusal by
+setting a tool's variables (`TERM_PROGRAM`, `HERDR_*`, `TMUX*`, `PASEO_*`,
+`ORCA_*`, `T3CODE_*`) by hand: they would name another agent's pane, which `mux`
+would then rename and type into. In `herdr` mode, read
 `~/.agents/skills/herdr/SKILL.md` before operating on agents; this workflow
 authorizes that use of Herdr. Stay within the user's existing goal and
 permissions.

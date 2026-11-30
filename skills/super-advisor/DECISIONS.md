@@ -1007,3 +1007,23 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** The user asked: "test cline and copilot's `/rename` again, cline is signed in, and use ~/.local/bin/copilot to perform live test". In scratch Herdr panes: GitHub Copilot CLI 1.0.117 lists `/rename` ("Rename the current session…"), and `/rename sa-copilot-ok` printed "● Session renamed to: sa-copilot-ok" with no model turn. Cline 3.0.76's menu, probed with `/re`, `/ren`, `/name`, `/title` and `/sess` and never submitted, has no built-in rename: only skills match, and its session commands are `/clear` and `/history`; `/history` offers resume, delete and export, and lists the earlier `/rename sa-cline-ok` attempts as plain prompts. Both CLIs were idle in a new session.
 **Outcome:** applied
 **Ref:** super-advisor/references/HARNESS-CLIS.md (Copilot row, *Copilot* note, `†` note); Q108, Q109, Q110
+
+## Q117 — super-advisor/cline-local-backend
+
+**Question:** Cline's shared hub daemon gives `mux whoami` another pane, and Cline has no rename inside its session; can both be fixed?
+**Options considered:** keep Cline unsupported (Q110); `CLINE_SESSION_BACKEND_MODE=local`; start Cline with `--data-dir ~/.cline/data` and rename from outside with `cline history update` (chosen).
+**Chosen:** Cline's row drops `✗` and starts with `--data-dir ~/.cline/data`; its *Rename* cell is `cline history update`. `mux rename` finds the Cline session whose `cline history` row has the pid of one of its parent processes (never the hub's; no guess when two rows match) and runs `cline history update --session-id <id> --title <name>`. The provisioning repos' `cline` shell function adds the flag to a TUI start in a Herdr or tmux pane. In tmux Cline cannot pair: it sends no OSC 7501 status.
+**Decided-by:** user
+**Justification:** "Q1 yes Q2 fix the issue of the shared daemon gives mux whoami another pane", "yes to Q3, Q4 and Q5", "Q6 yes" (release with Herdr as the live proof, since tmux needs OSC 7501). Cline 3.0.76's TUI sets `backendMode: "auto"` itself, so the environment variable is ignored; it forces a local backend only in yolo or sandbox mode, and `--data-dir` turns sandbox on. At Cline's default folder the login, model and history stay. Live: under `--data-dir`, a command ran under the session's own process (pid 5270, not the hub's 57632), with its own `HERDR_PANE_ID`, and `whoami` returned that pane; `cline history update` renamed the running session, and `metadata.title` held through the next turn. A Cline worker started through the new function ran a full Herdr pair (`red`, `what's next`, `stop the advisor`) and its session was titled `color-clh` by its own pid. In tmux `whoami` refused (no program status), as Q81 requires.
+**Outcome:** applied
+**Ref:** super-advisor/scripts/mux.py (`cline_session`, `own_cline_session`, `rename`), scripts/mux_selftest.py, references/HARNESS-CLIS.md (Cline row and note); the three provisioning repos' `roles/herdr/tasks/main.yml`; supersedes Q110 and the Cline part of Q109
+
+## Q118 — super-advisor/no-hand-set-variables
+
+**Question:** What must a worker do when `mux` refuses?
+**Options considered:** leave it to the worker's judgement; forbid getting past a refusal by setting a tool's variables by hand (chosen).
+**Chosen:** `SKILL.md` says: never get past a `mux` refusal by setting a tool's variables (`TERM_PROGRAM`, `HERDR_*`, `TMUX*`, `PASEO_*`, `ORCA_*`, `T3CODE_*`) by hand.
+**Decided-by:** user
+**Justification:** "Q7 yes". In the Q117 tmux test, a Cline worker refused by `whoami` walked the process tree, set `TERM_PROGRAM=herdr` and `HERDR_PANE_ID` to the tester's own Herdr pane, created its advisor in that tab, and its `mux rename` renamed the tester's agent to `color-clt`.
+**Outcome:** applied
+**Ref:** super-advisor/SKILL.md (the `whoami` paragraph); Q117

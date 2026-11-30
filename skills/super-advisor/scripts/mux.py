@@ -159,6 +159,35 @@ def own_harness(kinds, pid=None):
     return ""
 
 
+def cline_session(ancestors, rows):
+    """The sessionId of the Cline session this script runs in, or "". ancestors is [(pid, args)] from the
+    nearest parent up; rows are `cline history --json` rows. Only a local backend (`--data-dir`) runs
+    commands in the session's own process; under the shared hub many rows share the hub's pid, so none count."""
+    pids = {p for p, args in ancestors if "--cline-hub-daemon" not in args}
+    hits = [r["sessionId"] for r in rows if r.get("pid") in pids and r.get("sessionId")]
+    return hits[0] if len(hits) == 1 else ""
+
+
+def own_cline_session():
+    ancestors, pid = [], os.getpid()
+    for _ in range(8):
+        pid = proc_parent(pid)
+        if pid <= 1:
+            break
+        ancestors.append((pid, run("ps", "-o", "args=", "-p", str(pid))[1]))
+    if not any(os.path.basename(a.split()[0]) in ("cline", ".cline") for _, a in ancestors if a.split()):
+        return ""
+    data = parse_any(run("cline", "history", "--limit", "200", "--json")[1])
+    return cline_session(ancestors, data if isinstance(data, list) else data.get("sessions", []))
+
+
+def parse_any(out):
+    try:
+        return json.loads(out[min(i for i in (out.find("["), out.find("{")) if i >= 0):])
+    except ValueError:
+        return {}
+
+
 def parse(out):
     try:
         return json.loads(out[out.index("{"):])   # herdr prefixes a terminal-title escape
@@ -967,7 +996,11 @@ def rename(b, new):
     out = {"name": new, "advisor": None, "session": None}
     if adv["state"] != "gone":
         out["advisor"] = new + "-advisor" if b.rename(adv["id"], new + "-advisor") == "ok" else "not renamed"
-    if hasattr(b, "type_self"):   # terminal mode: the CLI keeps a session name of its own
+    cline = hasattr(b, "type_self") and own_cline_session()
+    if cline:   # Cline has no rename inside its session; it renames from outside, by session id
+        out["session"] = ("set with cline history update" if run("cline", "history", "update", "--session-id", cline,
+                                                                  "--title", new)[0] == 0 else "not set: cline history update failed")
+    elif hasattr(b, "type_self"):   # terminal mode: the CLI keeps a session name of its own
         cmds = session_commands()
         kind = own_harness(cmds)
         box = draft(b.read(me["id"], None, True)) if kind else ""

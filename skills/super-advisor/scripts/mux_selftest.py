@@ -369,6 +369,7 @@ class Fake:
 
 
 oh, mux.own_harness = mux.own_harness, lambda kinds, pid=None: "claude"
+ocs, mux.own_cline_session = mux.own_cline_session, lambda: ""
 assert mux.rename(Fake, "w-advisor")["error"] == "name"
 assert "error" not in mux.rename(Fake, "w")                                          # its own name is not taken
 Fake.sent.clear()
@@ -382,7 +383,19 @@ assert mux.rename(Fake, "u")["session"] == "not set: a draft in the input box" a
 Fake.screen = claude("")
 del Fake.type_self                                                                    # agent mode: no session step
 assert mux.rename(Fake, "t") == {"name": "t", "advisor": "t-advisor", "session": None}
-mux.own_harness = oh
+Fake.type_self = classmethod(lambda cls, text: cls.sent.append(text) or "ok")
+mux.own_cline_session = lambda: "s1"                                                  # Cline: renamed from outside, by id
+calls.clear(); Fake.sent.clear()
+assert mux.rename(Fake, "r")["session"] == "set with cline history update" and not Fake.sent
+assert calls == ["cline history update --session-id s1 --title r"], calls
+mux.own_harness, mux.own_cline_session = oh, ocs
+# a Cline session is found only by its own process (local backend), never by the shared hub's
+hub = (57632, "/x/.cline --cline-hub-daemon --cwd /tmp")
+rows = [{"sessionId": "a", "pid": 57632}, {"sessionId": "b", "pid": 57632}, {"sessionId": "c", "pid": 5270}]
+assert mux.cline_session([(9, "zsh"), (5270, "/x/.cline --data-dir /h/.cline/data"), (5262, "node /x/cline")], rows) == "c"
+assert mux.cline_session([(9, "zsh"), hub], rows) == ""
+assert mux.cline_session([(9, "zsh"), hub], [{"sessionId": "a", "pid": 57632}]) == ""          # even one hub row
+assert mux.cline_session([(5270, "/x/.cline"), (1234, "x")], rows + [{"sessionId": "d", "pid": 1234}]) == ""   # two rows: no guess
 # each tool's own rename command
 calls.clear(); replies[:] = [(0, "{}"), (0, ""), (0, "")]
 assert [mux.Herdr.rename("w8S:p2", "v"), mux.Tmux.rename("%12", "v"), mux.PaseoAgent.rename("a1", "v")] == ["ok"] * 3
