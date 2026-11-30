@@ -907,3 +907,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "add a third question 'Give this worker session a name' if `scripts/mux.py name` returns empty, generate two descriptive names as the two options, and the third option is to allow user to enter his own name. Then after we have the worker's name, we invoke `script/mux.py rename <new name>` to rename the worker first". Q1 to Q7 of the grill, all answered yes.
 **Outcome:** applied
 **Ref:** super-advisor/SKILL.md, Choose the advisor and Name. Proof: a live unnamed Claude Code (haiku) worker in Herdr ran `/super-advisor`, showed the three-question dialog (names `blue-writer`, `color-writer`, plus Other), took `blue-writer`, ran `mux rename blue-writer` before `create`, and `mux name` and `whoami` then printed `blue-writer` with the advisor `blue-writer-advisor`.
+
+## Q107 — super-advisor/fresh-whoami-after-rename
+
+**Question:** `SKILL.md` starts with `mux whoami`, and Q106 says rename before `whoami` and `create`. Can a worker name its advisor from the name it read before the rename?
+**Options considered:** leave the text as Q106 shipped it; state that the first `whoami` only finds mode and command line, and that after the user names the worker it runs `rename`, a fresh `whoami`, then `create` from that `whoami`'s `name` (chosen).
+**Chosen:** The second. *Rename yourself first* in `SKILL.md` now says so, and never to name the advisor from the first `whoami`. This corrects the 2.9.0 proof recorded in Q106: that worker ran `whoami` before the dialog, then `rename`, then `create blue-writer-advisor`, with no `whoami` between; the advisor's name was right because it came from the dialog answer, not by the stated order. A rerun on the new text (scratch haiku worker, name `color-green`) ran `rename color-green`, then `whoami` printing `"name": "color-green"`, then `create color-green-advisor`.
+**Decided-by:** advisor
+**Justification:** The advisor's spot-check of `SKILL.md` against Q106 found the two instructions could reuse the pre-rename name; the smallest fix is one paragraph, within 2.9.0's scope.
+**Outcome:** applied
+**Ref:** super-advisor/SKILL.md, Rename yourself first; Q106

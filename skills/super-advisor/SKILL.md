@@ -140,8 +140,11 @@ In agent mode the dialog has no harness question, so the name is its second.
 On a harness without that tool, write the same questions as numbered options
 in plain text and end your turn; continue on the user's answer.
 
-**Rename yourself first**, before `whoami` and `create`: `mux rename <name>`.
-It also sets your CLI's own session name in terminal mode. When it refuses a
+**Rename yourself first.** The first `whoami` only finds your mode and command
+line. Once the user names you, run `mux rename <name>`, then `mux whoami`
+again, and name the advisor from the `name` that second `whoami` prints;
+never from the first. `rename` also sets your CLI's own session name in
+terminal mode. When it refuses a
 name the user typed, show its reason and ask once more in plain text; never
 change the name yourself.
 
