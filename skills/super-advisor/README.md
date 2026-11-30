@@ -48,7 +48,7 @@ folder under `~/.claude/plugins/` from the plugin, or a git clone you `agent-syn
 | The `herdr` skill | A **separate** skill this one reads before operating on agents: `npx skills add herdrdev/herdr`. Not bundled here. |
 | `python3` | The shared script, the watchdog and their self-tests. Standard library only — no packages to install. |
 | macOS | Only for the watchdog log at `~/Library/Logs/super-advisor.log`. Everything else is portable. |
-| A second CLI, logged in | The advisor runs in its own harness. 16 CLIs are mapped in `references/HARNESS-CLIS.md`. |
+| A second CLI, logged in | The advisor runs in its own harness. 15 CLIs are mapped in `references/HARNESS-CLIS.md`. |
 
 ## What's in it
 
@@ -59,7 +59,7 @@ All in this folder:
 | `SKILL.md` | the **worker** | Choose the advisor, create it, hand off, stop the pair. |
 | `ADVISOR.md` | the **advisor** | Read-only rules, the ping-pong loop and its state, the AFK and next-task stages, next-task sources, end conditions. |
 | `references/MODELS.md` | worker | 29 models ranked by DeepSWE v1.1 Pass@1, plus who is eligible to advise whom. |
-| `references/HARNESS-CLIS.md` | worker | 16 coding-agent CLIs: Herdr `kind`, effort rung, exact launch arguments, each CLI's own session-rename command, and per-CLI gaps. |
+| `references/HARNESS-CLIS.md` | worker | 15 coding-agent CLIs: Herdr `kind`, effort rung, exact launch arguments, each CLI's own session-rename command, and per-CLI gaps. |
 | `scripts/mux.py` | — | The shared layer: eleven verbs (`whoami`, `name`, `rename`, `create`, `get`, `wait`, `read`, `prompt`, `keys`, `stop`, `notify`) that both manuals and the watchdog call, translated per tool. |
 | `references/VERBS.md` | — | The map of eleven verbs by six modes, and each mode's gate. |
 | `scripts/watchdog.py` | — | Keeps the advisor's loop alive from *outside* its harness: re-prompts any turn that ends while the pane still holds an advisor name. 8 blocks/hour cap; exits when the name is cleared. |

@@ -967,3 +967,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "drop support for the paseo-terminal mode and remove the paseo-terminal-rename subcommand"; "yes to all" on Q2–Q5; "Q1 yes" on keeping the hint. Proof: both self-tests print `ok`, and `mux whoami` in a scratch Paseo terminal printed the refusal and exited 1.
 **Outcome:** applied
 **Ref:** scripts/mux.py, scripts/mux_selftest.py, references/VERBS.md, SKILL.md, README.md; Q102, Q111
+
+## Q113 — super-advisor/drop-amp
+
+**Question:** Should super-advisor keep Amp as a harness?
+**Options considered:** keep the row; mark it `✗` as Cline's (Q110); remove it (chosen).
+**Chosen:** Amp is removed from `references/HARNESS-CLIS.md`: its row, its *Amp modes* launch note and its *Gaps* entry. That entry also headed the list of rows that choose never-ask over never-write; the list stays as its own entry, now agy, cline, devin and kimi. The README counts 15 mapped CLIs. `mux.py` had no Amp code, so the chooser simply no longer offers it.
+**Decided-by:** user
+**Justification:** "remove support for amp since it is not an opensource project and doesn't support BYOK". Evidence: its npm package's `LICENSE.md` reads "© Sourcegraph Inc. All rights reserved", with no source repository; Amp has no model or provider flag (`--mode` maps to Amp's own models), and its only key is the Amp account's.
+**Outcome:** applied
+**Ref:** super-advisor/references/HARNESS-CLIS.md, super-advisor/README.md; Q110

@@ -39,7 +39,6 @@ rename is a dialog), and Cline has no rename command in its session (only
 
 | CLI | Herdr kind | Effort | Native arguments | Rename |
 |---|---|---|---|---|
-| [Amp](https://ampcode.com/docs/cli) | `amp` | mode | `--mode <mode>` | none |
 | [Antigravity](https://antigravity.google/docs/cli/overview/) | `agy` | `high` | `--dangerously-skip-permissions --effort <effort> --model <model-id>` | `/rename` |
 | [Claude Code](https://code.claude.com/docs/en/overview) | `claude` | `max` | `--permission-mode dontAsk --disallowedTools Edit,Write,NotebookEdit --allowedTools "Bash(herdr:*) Bash(python3 <skill-dir>/scripts/mux.py:*) Read Grep Glob WebSearch WebFetch" --effort <effort> --model '<model-id>' --strict-mcp-config` | `/rename` |
 | [Cline](https://cline.bot/cli) ✗ | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/scripts/mux.py *"]}'` in the pane's environment | none ¶ |
@@ -62,11 +61,6 @@ Environment for a row: `herdr pane split ... --env KEY=VALUE` (repeatable)
 reaches the launched shell, so the CLI inherits it.
 
 ## Launch notes
-
-**Amp modes.** Amp has no model flag; `--mode` picks it: `ultra` →
-`claude-fable-5-1` high, `high` → `gpt-6-astra` medium, `medium` → `gpt-5-6-sol`
-medium, `low` → `glm-5-3-flash` high. Pick the mode whose model is the row you
-chose.
 
 **Codex MCP servers.** Name only the servers this host declares; naming one it
 does not aborts config loading with `invalid transport`. Put this command
@@ -164,10 +158,8 @@ started there.
 
 ## Gaps
 
-- **Amp** never asks and never refuses: it has no permission system, no model
-  flag, and its only settings file (`--settings-file`) replaces the user's own,
-  so the advisor can write and run anything. It heads the rows that choose
-  never-ask over never-write: amp, agy, cline, devin and kimi.
+- **Never-ask over never-write**: agy, cline, devin and kimi have no silent
+  deny, so their advisor is kept from asking, not from writing.
 - **Antigravity** approves everything: it has no silent deny short of the
   user's `~/.gemini/antigravity-cli/settings.json`, which this skill never
   edits, and without `--dangerously-skip-permissions` three things ask and
