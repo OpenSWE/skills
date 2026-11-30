@@ -267,6 +267,15 @@ os.environ["ORCA_AGENT_SESSION_ID"] = sid0
 assert [mux.derived(t, i) for t, i in [("herdr", "w8S:p2"), ("tmux", "%12"), ("paseo", "4a074d57"), ("t3", "0017a257")]] == \
     ["herdr-w8s-p2", "tmux-12", "paseo-4a074d57", "t3-0017a257"]
 # `name` prints only the registered name, "" when there is none; whoami derives one from that "".
+# A shared daemon's stale variables: the pane they name no longer exists.
+replies[:] = [(1, "{}")]
+assert not mux.pane_alive("herdr", "w8C:p9S") and calls[-1] == "herdr pane get w8C:p9S"
+replies[:] = [(0, "{}")]
+assert mux.pane_alive("herdr", "w8S:p2")
+replies[:] = [(0, "%0\n%3\n")]
+assert mux.pane_alive("tmux", "%3") and calls[-1] == "tmux list-panes -a -F #{pane_id}"
+replies[:] = [(0, "%0\n%3\n")]
+assert not mux.pane_alive("tmux", "%99")
 os.environ["HERDR_PANE_ID"] = "w8S:p2"
 unnamed = ok({"agent": "claude", "agent_status": "idle"})
 replies[:] = [unnamed]

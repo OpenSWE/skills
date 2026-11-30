@@ -978,6 +978,15 @@ def rename(b, new):
     return out
 
 
+def pane_alive(m, pane):
+    """False when this shell names a pane that no longer exists: a harness that runs commands in a
+    shared daemon (Codex's code mode) hands them the daemon's variables, from the pane that started it."""
+    # shortcut: catches a dead pane only, not another live one; upgrade if that case is seen live
+    if m == "herdr":
+        return bool(pane) and run("herdr", "pane", "get", pane)[0] == 0
+    return pane in run("tmux", "list-panes", "-a", "-F", "#{pane_id}")[1].split()
+
+
 def backend():
     m = mode()
     if not m:
@@ -995,6 +1004,11 @@ def backend():
         sys.exit(f"super-advisor: not supported here: {REASONS[m]}" if m in REASONS else
                  f"super-advisor: {m} is not supported yet" if m else
                  "super-advisor: not supported here (no tmux, Herdr, Paseo, Orca or T3 Code session found)")
+    pane = os.environ.get({"herdr": "HERDR_PANE_ID", "tmux": "TMUX_PANE"}.get(m, ""), "")
+    if m in ("herdr", "tmux") and not pane_alive(m, pane):
+        sys.exit(f"super-advisor: not supported here: this shell names {m} pane {pane or '(none)'}, which does not "
+                 "exist; its variables belong to another pane (Codex runs commands in a shared daemon). "
+                 "Start the CLI with its own pane's variables")
     if getattr(BACKENDS[m], "ended", lambda: False)():
         sys.exit(T3Thread.END)
     return BACKENDS[m]

@@ -85,6 +85,13 @@ overrides put back `HERDR_ENV`, the session socket and `TERM_PROGRAM` (which
 `mux.py` reads to find its mode) under any `inherit`,
 and merge with the user's own `set` table rather than replace it. They do not
 widen `inherit`, which would hand the model's shell every other variable.
+A Codex **worker** in Herdr or tmux needs the same: Codex 0.172 runs commands
+in a shared daemon (`codex app-server --managed-daemon`) that keeps the
+variables of the pane that started it. Start it with
+`-c shell_environment_policy.set.<VAR>="<value>"` for `TERM_PROGRAM`, the
+`HERDR_*` variables, `TMUX` and `TMUX_PANE` of its own pane; the provisioning
+repos' `codex` shell function does this. Without it, `mux` refuses with "names
+… pane …, which does not exist" when that daemon's pane is gone (Q115).
 In agent mode there are no native arguments to carry such an override, so
 `mux.py` reads the ADE's id for the agent (`PASEO_AGENT_ID`, `ORCA_AGENT_SESSION_ID`,
 `T3CODE_THREAD_ID`) from its nearest parent process when its own environment

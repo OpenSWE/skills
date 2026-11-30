@@ -40,7 +40,7 @@ def agent(name, status, turn, key="completion_seq"):
 
 def run(name, status, turn, grace=0, seconds=3, cap=8, window=3600, key="completion_seq"):
     """Run the watchdog against one fixed state for a few seconds; return its
-    calls (excluding get/wait), its log actions, and whether it exited."""
+    calls (excluding get/wait and the pane check), its log actions, and whether it exited."""
     STATE.write_text(agent(name, status, turn, key))
     CALLS.write_text("")
     src = WD.read_text()
@@ -54,7 +54,7 @@ def run(name, status, turn, grace=0, seconds=3, cap=8, window=3600, key="complet
         p.wait(timeout=seconds); exited = True
     except subprocess.TimeoutExpired:
         p.kill(); exited = False
-    calls = [l for l in CALLS.read_text().splitlines() if not l.startswith(("agent get", "agent wait"))]
+    calls = [l for l in CALLS.read_text().splitlines() if not l.startswith(("agent get", "agent wait", "pane get"))]
     return calls, exited
 
 
