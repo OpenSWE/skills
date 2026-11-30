@@ -975,12 +975,25 @@ class Orca:
         if not prompt:
             return {"error": "prompt-required"}
         agent, _, model = kind.partition("/")
+        model = model.split("[")[0]   # Claude Code's context suffix ([1m]) is no provider model id
+        chats = lambda: {r.get("orcaSessionId") for r in cls.rows() if r.get("kind") == "chat"}
+        before = chats()
         out = run("orca", "agent", "launch", "--agent", agent, *(("--model", model) if model else ()),
                   "--surface", "chat", "--prompt", prompt, "--json", *native)[1]
         o = parse(out).get("result", {}).get("outcome", {})
-        if not o.get("sessionId"):   # a terminal fallback has a handle and no session id
+        sid = o.get("sessionId")
+        if not sid and parse(out).get("error", {}).get("code") == "agent_session_operation_unknown":
+            # Orca could not confirm the launch, though the chat may run: adopt the one chat that is new.
+            for _ in range(30):
+                new = chats() - before - {None}
+                if len(new) == 1:
+                    sid = new.pop()
+                    break
+                if len(new) > 1:
+                    return {"error": "launch", "detail": "Orca could not confirm the launch, and more than one chat is new"}
+                time.sleep(2)
+        if not sid:   # a terminal fallback has a handle and no session id
             return {"error": "launch", "detail": out.strip()[:200]}
-        sid = o["sessionId"]
         for _ in range(30):   # a chat is listed after its first turn starts; the name is the pair's live flag
             run("orca", "chat", "rename", "--session", sid, "--name", name)
             if cls.get(sid)["name"] == name:

@@ -68,7 +68,7 @@ agent-mode advisor's watchdog is a detached process that the worker starts.
 |---|---|---|
 | `whoami` | Detect the mode. Print the caller's own id, its name, and its command line or model. An unnamed caller gets `<tool>-<id>` as its name. | worker |
 | `name` | Print the caller's own registered name on one line, or an empty line when it has none; `whoami` derives its `<tool>-<id>` name from that empty answer. | worker |
-| `rename` | Rename the caller, and its live advisor to `<new>-advisor` in the same call, so `name` prints the new name. In terminal mode it then types the CLI's own rename command (the *Rename* column of `HARNESS-CLIS.md`) into the CLI's input box, unless the box holds a draft. A new name starts with a lowercase letter, has at most 24 lowercase letters, digits, `_` or `-`, does not end in `-advisor`, and no other live agent has it; `rename` refuses any other, and never converts one. | worker, user |
+| `rename` | Rename the caller, and its live advisor to `<new>-advisor` in the same call, so `name` prints the new name. In terminal mode it then types the CLI's own rename command (the *Rename* column of `HARNESS-CLIS.md`; per CLI in *The CLI's own session name* below) into the CLI's input box, unless the box holds a draft. A new name starts with a lowercase letter, has at most 24 lowercase letters, digits, `_` or `-`, does not end in `-advisor`, and no other live agent has it; `rename` refuses any other, and never converts one. | worker, user |
 | `create` | Make the advisor under the name `<worker>-advisor`, start its watchdog, launch the chosen model, print the advisor's id. | worker |
 | `get` | Print one target's name, state (`working`, `idle`, `done`, `blocked`, `unknown`, `gone`), turn number and prompt provenance. | advisor, watchdog |
 | `wait` | Block until the target settles, or until a named state, with a timeout. | advisor, watchdog |
@@ -98,6 +98,38 @@ name both halves.
 | `keys` | `send-keys Right`, `Enter`, `Escape` | `agent send-keys` | none: with no ANSI read there is no suggestion to accept |
 | `stop` | `set-option -p -u @name`, `send-keys Escape`, `kill-pane` | `agent rename --clear`, `agent send-keys esc`, `pane close` | as `orca-chat` |
 | `notify` | `display-message` (the status line) | `notification show` | log line |
+
+## The CLI's own session name
+
+In terminal mode (tmux, Herdr), `mux rename <name>` sets the tool's name first,
+then the coding CLI's own session name. It types the CLI's command into the
+CLI's own input box and waits 1 s before Enter. It skips this step when the box
+holds a draft. In an Orca terminal and in agent mode, the tool's name is the
+only name.
+
+`mux` reads the commands from the *Rename* column of
+`HARNESS-CLIS.md`, which is the source of truth; this table
+is a summary of it, with each live result.
+
+| CLI | What `rename` does | Live result |
+|---|---|---|
+| Claude Code | types `/rename <name>` | passed, also during a turn under `mux rename`, in Herdr and tmux |
+| Kimi Code | types `/title <name>` | passed during a turn under `mux rename` in Herdr; saved in the session's `state.json` |
+| Copilot | types `/rename <name>` | passed |
+| Codex | types `/rename <name>` | passed |
+| Antigravity | types `/rename <name>` | passed |
+| Cursor | types `/rename <name>` | passed |
+| Grok Build | types `/rename <name>` | passed |
+| oh-my-pi | types `/rename <name>` | passed (its `/title` goes to the model) |
+| Qoder | types `/rename <name>` | passed |
+| Devin | types `/rename-session <name>` | passed |
+| pi | types `/name <name>` | passed |
+| Hermes | types `/title <name>` | passed; saved on the first message |
+| Cline | runs `cline history update --session-id <id> --title <name>` from outside; the id is the `cline history` row whose `pid` is one of its parent processes | passed during a turn in Herdr; needs `cline --data-dir ~/.cline/data` (Q117), and Cline cannot pair in tmux |
+
+Unless noted, a command was tested with the CLI idle in a new session. Kiro and
+OpenCode have no command `mux` can type (`none ¶` in `HARNESS-CLIS.md`), so they
+get the tool's name only.
 
 ## Agent mode
 

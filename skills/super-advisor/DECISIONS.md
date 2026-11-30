@@ -1037,3 +1037,23 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "yes to all" (Q1 to Q5), "confirmed, but no advisor". Live in a scratch Orca terminal: with no agent, `whoami` returned the handle, `rename sa-oth-two` worked and `name` read it back (before, `whoami` exited "Orca does not list this agent yet"). Orca 1.4.281 then listed the Claude Code agent with `orcaSessionId: null`, so the old code would have returned `None` as a terminal worker's id; `get` now reads `idle`, turn 1, under the handle. During Claude's turn, `mux rename sa-oth-three` worked and `name` read it back. The row's title is preferred because Claude Code overwrites the terminal's own title (the Q100 check), while a plain shell does not.
 **Outcome:** applied
 **Ref:** super-advisor/scripts/mux.py (`Orca.me`, `by_id`, `row`, `get`, `read`, `own_row`, `whoami`), scripts/mux_selftest.py, references/VERBS.md (`orca-terminal` column); Q100
+
+## Q120 — super-advisor/orca-launch-unknown
+
+**Question:** What should `create` do when `orca agent launch` cannot confirm a chat, and when the model id carries Claude Code's context suffix?
+**Options considered:** fail on `agent_session_operation_unknown`; retry with Orca's `--retry-launch <operationId>`; adopt the one chat that the launch added (chosen). Pass the model id as it stands; strip a `[…]` suffix (chosen).
+**Chosen:** `create` lists Orca's chats before the launch. On `agent_session_operation_unknown` it polls for up to 60 s and adopts the one new chat; when more than one chat is new, it returns a `launch` error. It strips `[…]` from the model (`claude-fable-5-1[1m]` → `claude-fable-5-1`), because that suffix is no provider model id.
+**Decided-by:** user
+**Justification:** "yes to Q1 and Q2", "Q3 one more retun to verify it Q4 live run to verify first", "Q6 Not until a live check". Orca returned the unknown error although the chat started. Live, `--retry-launch` returned unknown again and added no chat, so it gives no session id; the chat-list diff found exactly one new chat. The chats that hung on `claude-fable-5-1[1m]` also hung on plain `sonnet`: Orca's chat runtime was stuck until the user restarted Orca. After the restart, a full Orca terminal pair ran (`blue`, `what's next`, `stop the advisor`; the advisor became `color-pick-stopped` and its watchdog exited), and a chat launched on the stripped `claude-fable-5-1` replied.
+**Outcome:** applied
+**Ref:** super-advisor/scripts/mux.py (`Orca.create`), scripts/mux_selftest.py
+
+## Q121 — super-advisor/session-names-table
+
+**Question:** Where should the table of each CLI's own session name live?
+**Options considered:** a new `references/SESSION-NAMES.md`; a section in `references/VERBS.md` (chosen).
+**Chosen:** `references/VERBS.md` has a section *The CLI's own session name*, and its `rename` row points to it.
+**Decided-by:** user
+**Justification:** "add the table of "The CLI's own session name" to references/ directory", then "move references/SESSION-NAMES.md to references/VERBS.md".
+**Outcome:** applied
+**Ref:** super-advisor/references/VERBS.md

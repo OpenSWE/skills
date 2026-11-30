@@ -214,14 +214,26 @@ replies[:] = [agents(("bbbbbbbb-2", "chat", "waiting", 4), wrk)] * 3     # held 
 assert X.get("bbbbbbbb-2")["state"] == "blocked" and X.prompt("bbbbbbbb-2", "go") == "blocked"
 assert X.keys("bbbbbbbb-2", "enter") == "unsupported"
 assert X.create("w-advisor", "claude/sonnet", [], []) == {"error": "prompt-required"}
-replies[:] = [(0, json.dumps({"result": {"outcome": {"kind": "terminal", "handle": "term_1"}}}))]   # chat refused: a terminal fallback
+replies[:] = [agents(), (0, json.dumps({"result": {"outcome": {"kind": "terminal", "handle": "term_1"}}}))]   # chat refused: a terminal fallback
 assert X.create("w-advisor", "claude/sonnet", [], [], "hi")["error"] == "launch"
 # create names the chat, and watches it only once the name shows: the name is the pair's live flag
 pop, mux.subprocess.Popen = mux.subprocess.Popen, lambda *a, **k: None
-calls.clear(); replies[:] = [(0, json.dumps({"result": {"outcome": {"sessionId": "dddddddd-4"}}})), (0, ""),
+calls.clear(); replies[:] = [agents(), (0, json.dumps({"result": {"outcome": {"sessionId": "dddddddd-4"}}})), (0, ""),
                              agents(("dddddddd-4", "chat", "working", 1, "w-advisor"))] + [agents(("dddddddd-4", "chat", "working", 1, "w-advisor"))] * 2
 assert X.create("w-advisor", "claude/sonnet", [], [], "hi") == {"id": "dddddddd-4", "state": "working"}, calls
-assert calls[1] == "orca chat rename --session dddddddd-4 --name w-advisor", calls
+assert calls[2] == "orca chat rename --session dddddddd-4 --name w-advisor", calls
+calls.clear(); replies[:] = [agents(), (0, json.dumps({"result": {"outcome": {"sessionId": "dddddddd-4"}}})), (0, ""),
+                             named := agents(("dddddddd-4", "chat", "working", 1, "w-advisor")), named, named]
+X.create("w-advisor", "claude/claude-fable-5-1[1m]", [], [], "hi")
+assert "--model claude-fable-5-1 --surface" in calls[1], calls                  # Orca takes the provider id only
+# Orca could not confirm the launch: create adopts the one chat that is new since before it
+unknown = (1, json.dumps({"ok": False, "error": {"code": "agent_session_operation_unknown"}}))
+named = agents(("ffffffff-6", "chat", "working", 1, "w-advisor"))
+calls.clear(); replies[:] = [agents(adv), unknown, agents(adv), agents(adv, ("ffffffff-6", "chat", "working", 1)), (0, ""), named, named]
+assert X.create("w-advisor", "claude/sonnet", [], [], "hi") == {"id": "ffffffff-6", "state": "working"}, calls
+assert "orca chat rename --session ffffffff-6 --name w-advisor" in calls, calls
+calls.clear(); replies[:] = [agents(adv), unknown, agents(adv, ("ffffffff-6", "chat", "working", 1), ("ffffffff-7", "chat", "working", 1))]
+assert X.create("w-advisor", "claude/sonnet", [], [], "hi")["error"] == "launch"     # two new chats: no guess
 mux.subprocess.Popen = pop
 
 # a chat is prompted by an inter-agent message; a terminal agent has the text typed into its terminal
