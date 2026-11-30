@@ -125,7 +125,7 @@ the name question when it applies:
 1. *Advisor model*: the eligible rows from `references/MODELS.md`, best first, at most
    four; the first is your recommendation, the other-family row of highest
    rank, marked "(Recommended)".
-2. *Harness CLI*: the model family's own CLI first, marked "(Recommended)",
+2. *Harness CLI*, in `tmux` and `herdr` mode only: the model family's own CLI first, marked "(Recommended)",
    then `pi`, then the installed CLIs and shell aliases that run the model,
    found with `command -v` and `zsh -ic alias` against the `references/HARNESS-CLIS.md`
    rows and its alias table, skipping a row marked `✗`; at most four. The dialog cannot make these
@@ -139,7 +139,10 @@ the name question when it applies:
    "(Recommended)". The dialog's built-in *Other* lets the user type their
    own; add no option for it.
 
-In agent mode the dialog has no harness question, so the name is its second.
+In `orca-terminal`, `paseo-agent`, `orca-chat` and `t3-thread` mode the
+advisor is in agent mode, so the dialog has no harness question, and the name
+is its second. An `orca-terminal` worker is in terminal mode itself, but its
+advisor is an Orca chat: ask it no harness question either.
 On a harness without that tool, write the same questions as numbered options
 in plain text and end your turn; continue on the user's answer.
 

@@ -1077,3 +1077,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "roll out the super-advisor for all hosts". After the fleet pulled 2.13.0, `mux_selftest.py` failed on all seven hosts and under `env -i` here: an earlier case leaves `ORCA_AGENT_SESSION_ID` set, so `rename` read the mode as `orca-chat` (Q122's gate), and the author's Herdr shell had hidden it. `watchdog_selftest.py` failed under `env -i` since Q115 (2.11.3), which refuses a Herdr shell with no `HERDR_PANE_ID`. Both now pass with no variables set, under tmux, and in an Orca chat. `mux.py` and `watchdog.py` are unchanged.
 **Outcome:** applied
 **Ref:** super-advisor/scripts/mux_selftest.py, scripts/watchdog_selftest.py; Q115, Q122
+
+## Q124 — super-advisor/no-harness-question-in-orca-terminal
+
+**Question:** How should `SKILL.md` keep an `orca-terminal` worker from asking the harness question?
+**Options considered:** leave "In agent mode the dialog has no harness question"; name the modes whose advisor is in agent mode (chosen).
+**Chosen:** The chooser's *Harness CLI* question is marked `tmux` and `herdr` only. The note after it names `orca-terminal`, `paseo-agent`, `orca-chat` and `t3-thread`, and says that an `orca-terminal` worker, in terminal mode itself, has an Orca chat as its advisor and asks no harness question.
+**Decided-by:** user
+**Justification:** "fix 4 in SKILL.md and release". In the Q120 live pair, a Sonnet worker in an Orca terminal read "agent mode" as its own mode and asked the harness question; the user's harness answer `claude: claude-opus-5` then overrode the chosen model, claude-fable-5-1.
+**Outcome:** applied
+**Ref:** super-advisor/SKILL.md (*Ask the user*); Q120
