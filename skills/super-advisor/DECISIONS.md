@@ -927,3 +927,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "perform live e2e tests about this", then "yes" to correcting the column. Only Claude Code's command has run mid-turn under `mux rename`; these ran at idle. Typing OpenCode's dialog would need new code, left out.
 **Outcome:** applied
 **Ref:** super-advisor/references/HARNESS-CLIS.md, Rename column and its note
+
+## Q109 — super-advisor/cli-rename-cline-cursor
+
+**Question:** Q108 left Cline and Cursor untested for lack of a login. With both signed in, do their `/rename` commands work?
+**Options considered:** —
+**Chosen:** Cursor Agent v2026.10.01: `/rename sa-cursor-ok`, then `/rename sa-cursor-ok2`, each changed the session's terminal title to the new name with the agent staying idle (no model turn); `§` dropped. Cline 3.0.76: `/rename sa-cline-ok` reached the model as a prompt, and its built-in slash commands (account, clear, compact, config, fork, help, history, mcp, model, plugins, quit, settings, skills, theme, undo and the bridges) hold no rename; its only rename is `cline history update --session-id <id> --title <t>` from outside. Its cell is now `none ¶`, so `mux.py rename` types nothing into Cline. The Cline test turn ran with auto-approve and began running `herdr` commands; its pane was closed at once, and no pane or tab was renamed.
+**Decided-by:** user
+**Justification:** "cline and cursor are signed in now", following Q108's "yes" to correcting the column from live tests.
+**Outcome:** applied
+**Ref:** super-advisor/references/HARNESS-CLIS.md, Rename column and its note; Q108

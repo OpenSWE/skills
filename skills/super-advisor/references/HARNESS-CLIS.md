@@ -29,21 +29,22 @@ passed a launch: Qoder's account was out of credit.
 The launch recipe is in `SKILL.md`; a row supplies its `<kind>` and `<native
 arguments>`. *Rename* is the CLI's own command that names its session, which
 `mux.py rename` types into the CLI's input box in terminal mode; a `§` there
-marks a command read from the CLI's help or binary and never run (Cline and
-Cursor: no working login on the reference host); the rest passed a live
-`/rename`-style test in an idle session (Q108). `¶` marks a CLI whose rename
-`mux.py` cannot type as one line: Kiro's `/title` sets only the terminal title,
-and OpenCode's `/rename <name>` reaches the model, its rename being a dialog. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
+marks a command read from the CLI's help or binary and never run; every
+command now in the column passed a live test in an idle session (Q108, Q109).
+`¶` marks a CLI whose rename `mux.py` cannot type as one line: Kiro's `/title`
+sets only the terminal title, OpenCode's `/rename <name>` reaches the model (its
+rename is a dialog), and Cline has no rename command in its session (only
+`cline history update` from outside). `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
 
 | CLI | Herdr kind | Effort | Native arguments | Rename |
 |---|---|---|---|---|
 | [Amp](https://ampcode.com/docs/cli) | `amp` | mode | `--mode <mode>` | none |
 | [Antigravity](https://antigravity.google/docs/cli/overview/) | `agy` | `high` | `--dangerously-skip-permissions --effort <effort> --model <model-id>` | `/rename` |
 | [Claude Code](https://code.claude.com/docs/en/overview) | `claude` | `max` | `--permission-mode dontAsk --disallowedTools Edit,Write,NotebookEdit --allowedTools "Bash(herdr:*) Bash(python3 <skill-dir>/scripts/mux.py:*) Read Grep Glob WebSearch WebFetch" --effort <effort> --model '<model-id>' --strict-mcp-config` | `/rename` |
-| [Cline](https://cline.bot/cli) | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/scripts/mux.py *"]}'` in the pane's environment | `/rename` § |
+| [Cline](https://cline.bot/cli) | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/scripts/mux.py *"]}'` in the pane's environment | none ¶ |
 | [Codex](https://github.com/openai/codex) | `codex` | `max` | `-a never -c default_permissions="super-advisor" -c 'permissions.super-advisor.extends=":read-only"' -c 'permissions.super-advisor.network.enabled=true' -c "permissions.super-advisor.network.unix_sockets={\"$HERDR_SOCKET_PATH\"=\"allow\"}" -c 'shell_environment_policy.set.HERDR_ENV="1"' -c 'shell_environment_policy.set.TERM_PROGRAM="herdr"' -c "shell_environment_policy.set.HERDR_SOCKET_PATH=\"$HERDR_SOCKET_PATH\"" --search -c "projects={\"<repo-root>\"={trust_level=\"trusted\"}}" -c model_reasoning_effort=<effort> -m <model-id>` plus one `-c mcp_servers.<name>.enabled=false` per server in `~/.codex/config.toml` (see below) | `/rename` |
 | [Copilot](https://github.com/features/copilot/cli) † | `copilot` | `max` | `--allow-all-tools --deny-tool write --deny-tool memory --excluded-tools task --no-ask-user --disable-builtin-mcps --reasoning-effort <effort> --model <model-id>` | none |
-| [Cursor](https://cursor.com/cli) | `cursor` | id | `--mode=ask -f --trust --model <model-id>` | `/rename` § |
+| [Cursor](https://cursor.com/cli) | `cursor` | id | `--mode=ask -f --trust --model <model-id>` | `/rename` |
 | [Devin](https://devin.ai/cli) | `devin` | id | `--config <skill-dir>/harness/devin.json --permission-mode bypass --respect-workspace-trust false --model <model-id>` | `/rename-session` |
 | [Grok Build](https://x.ai/build) | `grok` | `high` ‡ | `--permission-mode dontAsk --allow 'Bash(herdr *)' --allow 'Bash(python3 <skill-dir>/scripts/mux.py *)' --allow Read --allow Grep --allow WebSearch --allow WebFetch --deny Edit --deny MCPTool --disallowed-tools write,search_replace --reasoning-effort <effort> -m <model-id>` | `/rename` |
 | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/cli) | `hermes` | `ultra` | `--reasoning <effort> chat --yolo -t terminal,web --provider <provider> -m <model-id>` | `/title` |
