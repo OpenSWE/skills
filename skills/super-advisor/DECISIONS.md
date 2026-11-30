@@ -1057,3 +1057,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "add the table of "The CLI's own session name" to references/ directory", then "move references/SESSION-NAMES.md to references/VERBS.md".
 **Outcome:** applied
 **Ref:** super-advisor/references/VERBS.md
+
+## Q122 — super-advisor/opencode-rename-dialog
+
+**Question:** Can `mux rename` set OpenCode's own session name, whose `/rename` opens a dialog?
+**Options considered:** leave OpenCode at `none ¶`; type into the dialog in tmux and Herdr only; type into it in every terminal mode, the Orca terminal included (chosen).
+**Chosen:** OpenCode's *Rename* cell is `/rename ▭`; `▭` marks a command that opens a dialog. `mux rename` types `/rename` and Enter, waits 1 s, then types `\x15` (Ctrl-U: the dialog holds the old title) and the name and Enter. `draft()` finds OpenCode's input row three rows above its box's `╹▀` edge, and reads its grey `Ask anything…` placeholder as empty. An Orca terminal now types each CLI's rename too, with `orca terminal send --text` (verbatim to the PTY) and then `--enter`; it reads the screen for the draft check with `orca terminal read`.
+**Decided-by:** user
+**Justification:** "the opencode CLI's `/rename` pop up a dialog, can tmux, herdr and orca-terminal type text into the dialog? better perform live check", then "we want that change and a release". Live, OpenCode 1.19.6: typed by hand, the dialog renamed the session in tmux (`send-keys -l` and `paste-buffer -p`), Herdr and an Orca terminal; a `\x15` sent as text cleared the field in all three. Under the new `mux rename`, run by OpenCode itself during its turn, the session became `oc-live-h` in Herdr (and the Herdr agent with it) and `oc-live-o` in an Orca terminal (`whoami` read `oc-live-o` from the agent row; OpenCode retitles the terminal `OC | <name>`). Claude Code (Haiku) in an Orca terminal ran `mux rename cc-live-o`: its session file holds `customTitle: cc-live-o`, and the command did not reach the model. OpenCode cannot pair in tmux (no OSC 7501), so only the hand test covers tmux. Orca's screen has no ANSI, so there a dim suggestion reads as a draft and the step is skipped, which is safe.
+**Outcome:** applied
+**Ref:** super-advisor/scripts/mux.py (`draft`, `rename`, `type_rename`, `Orca.read`, `Orca.type_self`), scripts/mux_selftest.py, references/HARNESS-CLIS.md (OpenCode row and legend), references/VERBS.md (*The CLI's own session name*)

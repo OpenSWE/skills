@@ -34,9 +34,10 @@ marks a command read from the CLI's help or binary and never run; every
 command now in the column passed a live test in an idle session (Q108, Q109,
 Q114). `mux.py` waits 1 s between the command and its Enter: Kimi Code takes
 an Enter that follows typed text at once as a new line.
-`¶` marks a CLI whose rename `mux.py` cannot type as one line: Kiro's `/title`
-sets only the terminal title, OpenCode's `/rename <name>` reaches the model (its
-rename is a dialog). Cline has no rename command in its session: `mux.py` runs
+`¶` marks a CLI whose rename `mux.py` cannot type: Kiro's `/title` sets only
+the terminal title. `▭` marks a command that opens a dialog holding the old
+name: `mux.py` types the command and Enter, then Ctrl-U (`\x15`) and the name
+and Enter (OpenCode's `/rename <name>` on one line reaches the model; Q122). Cline has no rename command in its session: `mux.py` runs
 `cline history update` from outside, for the session whose own process is its parent. `<skill-dir>` is the skill's own folder, as `SKILL.md` defines it.
 
 | CLI | Herdr kind | Effort | Native arguments | Rename |
@@ -53,7 +54,7 @@ rename is a dialog). Cline has no rename command in its session: `mux.py` runs
 | [Kimi Code](https://github.com/MoonshotAI/kimi-code) | `kimi` | config | `--auto --agent-file <skill-dir>/harness/kimi.md -m <model-id>` | `/title` |
 | [Kiro](https://kiro.dev/cli/) | `kiro` | `max` | `chat --agent super-advisor --effort <effort>`, after copying `<skill-dir>/harness/kiro.json` to `~/.kiro/agents/super-advisor.json` with its `model` field set to `<model-id>` (no model flag; the agent file carries it) | none ¶ |
 | [oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp` | `max` | `--approval-mode write --config <skill-dir>/harness/omp.yml --tools read,grep,glob,bash,web_search --no-extensions -e ~/.omp/agent/extensions/herdr-omp-agent-state.ts --thinking=<effort> --model <model-id>` | `/rename` |
-| [OpenCode](https://github.com/anomalyco/opencode) | `opencode` | none | `-m <provider>/<model-id>` with `OPENCODE_CONFIG=<skill-dir>/harness/opencode.json` in the pane's environment | none ¶ |
+| [OpenCode](https://github.com/anomalyco/opencode) | `opencode` | none | `-m <provider>/<model-id>` with `OPENCODE_CONFIG=<skill-dir>/harness/opencode.json` in the pane's environment | `/rename` ▭ |
 | [pi](https://github.com/earendil-works/pi) | `pi` | `max` | `--tools read,grep,find,ls,bash --no-extensions --thinking <effort> --model <provider>/<model-id>` | `/name` |
 | [Qoder](https://qoder.com/en/cli) § | `qodercli` | `max` | `--permission-mode dont_ask --tools Read,Grep,Glob,Bash,WebSearch,WebFetch --allowed-tools 'Bash(herdr:*)' --allowed-tools 'Bash(python3 <skill-dir>/scripts/mux.py:*)' --strict-mcp-config --reasoning-effort <effort> -m <model-id>` | `/rename` |
 

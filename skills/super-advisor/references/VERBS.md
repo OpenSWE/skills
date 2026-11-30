@@ -104,8 +104,9 @@ name both halves.
 In terminal mode (tmux, Herdr), `mux rename <name>` sets the tool's name first,
 then the coding CLI's own session name. It types the CLI's command into the
 CLI's own input box and waits 1 s before Enter. It skips this step when the box
-holds a draft. In an Orca terminal and in agent mode, the tool's name is the
-only name.
+holds a draft. In an Orca terminal it types the same way, with `orca terminal
+send --text` and then `--enter`. In agent mode the tool's name is the only
+name.
 
 `mux` reads the commands from the *Rename* column of
 `HARNESS-CLIS.md`, which is the source of truth; this table
@@ -125,11 +126,12 @@ is a summary of it, with each live result.
 | Devin | types `/rename-session <name>` | passed |
 | pi | types `/name <name>` | passed |
 | Hermes | types `/title <name>` | passed; saved on the first message |
+| OpenCode | types `/rename` and Enter; in the dialog that opens, Ctrl-U (it holds the old title), then `<name>` and Enter | passed by hand in tmux, Herdr and an Orca terminal; under `mux rename` in Herdr and an Orca terminal (Q122). Needs a session: OpenCode starts one on the first message |
 | Cline | runs `cline history update --session-id <id> --title <name>` from outside; the id is the `cline history` row whose `pid` is one of its parent processes | passed during a turn in Herdr; needs `cline --data-dir ~/.cline/data` (Q117), and Cline cannot pair in tmux |
 
-Unless noted, a command was tested with the CLI idle in a new session. Kiro and
-OpenCode have no command `mux` can type (`none ¶` in `HARNESS-CLIS.md`), so they
-get the tool's name only.
+Unless noted, a command was tested with the CLI idle in a new session. Kiro has
+no command `mux` can type (`none ¶` in `HARNESS-CLIS.md`), so it gets the tool's
+name only.
 
 ## Agent mode
 

@@ -119,7 +119,13 @@ def bad_name(new):
 def draft(screen):
     """"draft" when the CLI's input row holds typed text, "empty" when it holds none or only a dim
     suggestion, "unknown" when no input row is on the screen. screen is the visible screen with ANSI.
-    shortcut: the input row is the last row that starts with ❯, › or >; upgrade per CLI when one draws its box otherwise."""
+    shortcut: the input row is the last row that starts with ❯, › or >, or OpenCode's, three rows above its box's
+    bottom edge; upgrade per CLI when one draws its box otherwise."""
+    rows = [re.sub(r"\x1b\[[0-9;]*m", "", r) for r in screen.splitlines()]
+    edge = [i for i, r in enumerate(rows) if r.lstrip().startswith("╹▀")]
+    if edge and edge[-1] >= 3:   # OpenCode: its box has no prompt mark, and its placeholder is grey text
+        text = rows[edge[-1] - 3].strip().lstrip("┃").strip()
+        return "empty" if not text or text.startswith("Ask anything") else "draft"
     for row in reversed(screen.splitlines()):
         m = re.match(r"\s*[│|]?\s*[❯›>][\s\xa0]?(.*)", re.sub(r"\x1b\[[0-9;]*m", "", row))
         if m:
@@ -136,7 +142,7 @@ def session_commands(table=HERE.parent / "references" / "HARNESS-CLIS.md"):
         if "Herdr kind" in cells and "Rename" in cells:
             cols = cells.index("Herdr kind"), cells.index("Rename")
         elif cols and line.startswith("|") and len(cells) > max(cols):
-            kind, cmd = (re.sub(r"[`§†‡ ]", "", cells[i]) for i in cols)
+            kind, cmd = (re.sub(r"[`§†‡ ]", "", cells[i]) for i in cols)   # a dialog's ▭ stays on the command
             if cmd.startswith("/"):
                 cmds[kind] = cmd
         elif cols and not line.startswith("|"):
@@ -919,11 +925,21 @@ class Orca:
     @classmethod
     def read(cls, target, lines=None, ansi=False):
         r = cls.row(target)
+        if r.get("handle") and ansi:   # the screen, as `rename` reads it for a draft (plain text: Orca sends no ANSI)
+            return run("orca", "terminal", "read", "--terminal", r["handle"])[1]
         if r.get("orcaSessionId"):
             return run("orca", "agent", "read", r["orcaSessionId"], "--limit", str(lines or 6))[1]
         if r.get("handle"):   # no conversation yet: the terminal's own text
             return run("orca", "terminal", "read", "--terminal", r["handle"], "--limit", str(lines or 6))[1]
         return ""
+
+    @classmethod
+    def type_self(cls, text):
+        """Orca terminal only: --text alone writes to the PTY verbatim, as typed keys, control bytes included."""
+        h = os.environ.get("ORCA_TERMINAL_HANDLE", "")
+        run("orca", "terminal", "send", "--terminal", h, "--text", text)
+        time.sleep(1)   # Kimi Code takes an Enter right after typed text as a new line
+        return "ok" if run("orca", "terminal", "send", "--terminal", h, "--enter")[0] == 0 else "gone"
 
     @classmethod
     def prompt(cls, target, text, wait=False, timeout=None):
@@ -1036,19 +1052,31 @@ def rename(b, new):
     out = {"name": new, "advisor": None, "session": None}
     if adv["state"] != "gone":
         out["advisor"] = new + "-advisor" if b.rename(adv["id"], new + "-advisor") == "ok" else "not renamed"
-    cline = hasattr(b, "type_self") and own_cline_session()
+    typing = hasattr(b, "type_self") and mode() != "orca-chat"   # terminal mode: the CLI has an input box
+    cline = typing and own_cline_session()
     if cline:   # Cline has no rename inside its session; it renames from outside, by session id
         out["session"] = ("set with cline history update" if run("cline", "history", "update", "--session-id", cline,
                                                                   "--title", new)[0] == 0 else "not set: cline history update failed")
-    elif hasattr(b, "type_self"):   # terminal mode: the CLI keeps a session name of its own
+    elif typing:   # the CLI keeps a session name of its own
         cmds = session_commands()
         kind = own_harness(cmds)
         box = draft(b.read(me["id"], None, True)) if kind else ""
+        cmd = cmds.get(kind, "").removesuffix("▭")
         out["session"] = ("not set: no rename command known for this CLI" if not kind else
                           "not set: a draft in the input box" if box == "draft" else
                           "not set: no input box on the screen" if box != "empty" else
-                          f"set with {cmds[kind]}" if b.type_self(f"{cmds[kind]} {new}") == "ok" else "not set: send failed")
+                          f"set with {cmd}" if type_rename(b, cmd, new, cmds[kind].endswith("▭")) else "not set: send failed")
     return out
+
+
+def type_rename(b, cmd, new, dialog):
+    """Type the CLI's rename. A dialog (OpenCode) opens holding the old name: Ctrl-U clears it, then the name goes in."""
+    if not dialog:
+        return b.type_self(f"{cmd} {new}") == "ok"
+    if b.type_self(cmd) != "ok":
+        return False
+    time.sleep(1)   # let the dialog open
+    return b.type_self("\x15" + new) == "ok"
 
 
 def pane_alive(m, pane):

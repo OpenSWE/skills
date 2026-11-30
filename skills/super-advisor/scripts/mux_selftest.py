@@ -367,9 +367,12 @@ claude = lambda box: "\x1b[38;2;1;2;3m────\x1b[0m\n\x1b[0m\x1b[38;2;135;
 assert mux.draft(claude("")) == "empty" and mux.draft(claude("fix the bug")) == "draft"
 assert mux.draft(claude("\x1b[2mtry the tests\x1b[0m")) == "empty"                  # a dim suggestion is no draft
 assert mux.draft("no input row here") == "unknown"
+oc = lambda box: "  ┃  > a quoted reply\n  ┃\n  ┃  " + box + "\n  ┃\n  ┃  Build · DeepSeek\n  ╹▀▀▀▀\n   /tmp  ctrl+p"
+assert mux.draft(oc("")) == "empty" and mux.draft(oc('Ask anything… "Fix broken tests"')) == "empty"
+assert mux.draft(oc("my draft")) == "draft"
 cmds = mux.session_commands()
 assert cmds["claude"] == "/rename" and cmds["pi"] == "/name" and cmds["kimi"] == "/title", cmds
-assert "kiro" not in cmds and "opencode" not in cmds, cmds        # none ¶: no command to type
+assert "kiro" not in cmds and cmds["opencode"] == "/rename▭", cmds    # none ¶; ▭ a dialog
 tree = {9: (8, "zsh -c x"), 8: (7, "/usr/local/bin/cursor-agent --x"), 7: (1, "launchd")}
 pp, mux.proc_parent = mux.proc_parent, lambda p: tree.get(p, (0,))[0]
 calls.clear(); replies[:] = [(0, tree[8][1])]
@@ -421,6 +424,11 @@ Fake.screen = claude("")
 del Fake.type_self                                                                    # agent mode: no session step
 assert mux.rename(Fake, "t") == {"name": "t", "advisor": "t-advisor", "session": None}
 Fake.type_self = classmethod(lambda cls, text: cls.sent.append(text) or "ok")
+mux.own_harness, Fake.sent = (lambda kinds, pid=None: "opencode"), []                 # a dialog: command, then Ctrl-U and the name
+sl, mux.time.sleep = mux.time.sleep, lambda s: None
+Fake.screen = oc("")
+assert mux.rename(Fake, "o")["session"] == "set with /rename" and Fake.sent == ["/rename", "\x15o"], Fake.sent
+mux.time.sleep, Fake.screen = sl, claude("")
 mux.own_cline_session = lambda: "s1"                                                  # Cline: renamed from outside, by id
 calls.clear(); Fake.sent.clear()
 assert mux.rename(Fake, "r")["session"] == "set with cline history update" and not Fake.sent
@@ -440,5 +448,8 @@ assert calls == ["herdr agent rename w8S:p2 v", "tmux set-option -p -t %12 @name
 calls.clear()
 mux.Herdr.type_self("/rename v")
 assert calls == ["herdr pane send-text w8S:p2 /rename v", "herdr pane send-keys w8S:p2 enter"], calls
+calls.clear(); os.environ["ORCA_TERMINAL_HANDLE"] = "term_1"
+mux.Orca.type_self("/rename v")
+assert calls == ["orca terminal send --terminal term_1 --text /rename v", "orca terminal send --terminal term_1 --enter"], calls
 
 print("ok")
