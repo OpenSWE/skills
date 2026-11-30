@@ -947,3 +947,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "Q2 a, Q3 yes", on the evidence above.
 **Outcome:** applied
 **Ref:** super-advisor/references/HARNESS-CLIS.md (Cline row, `✗` mark, Cline note), SKILL.md (chooser skips `✗`); Q89, Q109
+
+## Q111 — super-advisor/paseo-terminal-rename
+
+**Question:** How should the shell script `paseo-terminal-rename` (macbook-pro-m3, `~/coding-agent` commit `01a8dd4`) be rewritten in Python? It borrows Paseo.app's Node client from `app.asar`, which also tunnels `--host ssh://`.
+**Options considered:** a subcommand of `mux.py` (chosen) or a separate `mux.py` beside the shell script; `--host` with local, `host:port` and `ssh://` targets (the client runs `ssh -T … -W 127.0.0.1:<daemonPort> <host>`, which Python could reproduce with a socketpair) or the local daemon only (chosen); sign-in by local credential plus `PASEO_PASSWORD`, or the local credential only (chosen).
+**Chosen:** `mux.py paseo-terminal-rename <terminal> <title>`, a utility outside the pair, with no `--host`; another host runs it there over `ssh`. It reads the port from `~/.paseo/paseo.pid`, signs in with `~/.paseo/local-credential` (the daemon admits any hello when no password is set, and this credential as owner when one is), lists terminals with `list_terminals_request`, picks one in the script's order (exact id, unique id prefix, exact title or name, unique substring; exit 1 with the list otherwise), and sends `terminal.rename.request`. It reuses the stdlib `websocket()`, which now lets `done()` see the hello reply, so a `hello.rejected` reason reaches the user. `mux rename` and `mux name` still refuse in `paseo-terminal` (Q102). The shell script is replaced by a pointer in `~/coding-agent`.
+**Decided-by:** user
+**Justification:** "yes to all, except: Q2 the local daemon only", then "yes to all" on no `--host`, the local credential only, and pulling archs-mac-mini's clone for the test. Message formats from Paseo's source (`a03fc5be6`): `protocol/src/messages.ts`, `server/src/server/session-admission-auth.ts`.
+**Outcome:** applied
+**Ref:** scripts/mux.py (`pick_terminal`, `paseo_terminal_rename`), scripts/mux_selftest.py, references/VERBS.md; Q102

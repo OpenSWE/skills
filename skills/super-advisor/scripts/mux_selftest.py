@@ -380,5 +380,15 @@ assert calls == ["herdr agent rename w8S:p2 v", "tmux set-option -p -t %12 @name
 calls.clear()
 mux.Herdr.type_self("/rename v")
 assert calls == ["herdr pane send-text w8S:p2 /rename v", "herdr pane send-keys w8S:p2 enter"], calls
+# paseo-terminal-rename picks one terminal: exact id, unique id prefix, exact title/name, unique substring
+ts = [{"id": "a97572ac-1", "name": "Terminal 1", "title": "test2"}, {"id": "a9b00000-2", "name": "Terminal 2"},
+      {"id": "c0ffee00-3", "name": "Terminal 3", "title": "TEST2 build"}]
+pick = lambda w: (mux.pick_terminal(ts, w) or {}).get("id")
+assert pick("a9b00000-2") == "a9b00000-2" and pick("a975") == "a97572ac-1"
+assert pick("a9") is None                                       # prefix of two: no single match
+assert pick("Test2") == "a97572ac-1"                            # exact title beats the substring in "TEST2 build"
+assert pick("terminal 2") == "a9b00000-2" and pick("build") == "c0ffee00-3"
+assert pick("test") is None and pick("nope") is None           # "test" is in two titles
+assert pick("terminal") == "a9b00000-2"                         # a title hides the name, as in the script
 
 print("ok")

@@ -60,7 +60,7 @@ All in this folder:
 | `ADVISOR.md` | the **advisor** | Read-only rules, the ping-pong loop and its state, the AFK and next-task stages, next-task sources, end conditions. |
 | `references/MODELS.md` | worker | 29 models ranked by DeepSWE v1.1 Pass@1, plus who is eligible to advise whom. |
 | `references/HARNESS-CLIS.md` | worker | 16 coding-agent CLIs: Herdr `kind`, effort rung, exact launch arguments, each CLI's own session-rename command, and per-CLI gaps. |
-| `scripts/mux.py` | — | The shared layer: eleven verbs (`whoami`, `name`, `rename`, `create`, `get`, `wait`, `read`, `prompt`, `keys`, `stop`, `notify`) that both manuals and the watchdog call, translated per tool. |
+| `scripts/mux.py` | — | The shared layer: eleven verbs (`whoami`, `name`, `rename`, `create`, `get`, `wait`, `read`, `prompt`, `keys`, `stop`, `notify`) that both manuals and the watchdog call, translated per tool, plus the `paseo-terminal-rename` utility. |
 | `references/VERBS.md` | — | The map of eleven verbs by seven modes, and each mode's gate. |
 | `scripts/watchdog.py` | — | Keeps the advisor's loop alive from *outside* its harness: re-prompts any turn that ends while the pane still holds an advisor name. 8 blocks/hour cap; exits when the name is cleared. |
 | `scripts/watchdog_selftest.py` | — | 8 offline scenarios against a fake `herdr` on `PATH`. No Herdr needed. |

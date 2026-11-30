@@ -81,6 +81,7 @@ agent-mode advisor's watchdog is a detached process that the worker starts.
 | `keys` | Send single keys (`right`, `enter`, `esc`). Terminal mode only. | advisor |
 | `stop` | End the pair: remove the `-advisor` flag, interrupt the advisor, close or archive it. | worker |
 | `notify` | Tell the user something when no agent is there to read it. | watchdog |
+| `paseo-terminal-rename <terminal> <title>` | A utility outside the pair, from any shell: rename a terminal on the local Paseo daemon, as the app's Rename does (the Paseo CLI has no command for it). `<terminal>` is an exact id, a unique id prefix, an exact title or name, or a unique substring of it; with no single match it exits 1 and lists the terminals. Local daemon only: for another host, run it there over `ssh`. | user |
 
 `create` and `stop` always act on the advisor, and `keys` always acts on the
 worker. The others act on either. With an `orca-terminal` or `paseo-terminal`
@@ -151,7 +152,9 @@ that fails its gate ships as "not supported", with the reason.
   there too (Q102): the app's Rename (`terminal.rename.request` over the
   daemon's websocket) sets the title, but the next title the program in the
   pane sends replaces it (Claude Code's `✳ sa-pt2`), and the creation name
-  never changes, so `name` could not print the new name.
+  never changes, so `name` could not print the new name. The same message is
+  the `paseo-terminal-rename` utility: it works, but a CLI running in that
+  terminal overwrites the title with its next title update.
 - **`blocked` is live-tested in the three ADEs**: a pending permission in
   Paseo, a pending question in T3 Code, and Orca's `waiting` on a question
   each read as `blocked`, and `prompt` refuses to send into it.
