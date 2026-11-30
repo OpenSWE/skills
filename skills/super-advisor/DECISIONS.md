@@ -887,3 +887,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** The read-only leaf advisor's answer in the pair, acting for Frank: the CLI's missing close is no reason to keep the cleanup manual. No other advisor or agent takes part.
 **Outcome:** applied
 **Ref:** super-advisor/DECISIONS.md Q103, /tmp/super-advisor-2.8.0-report.md
+
+## Q105 — super-advisor/orca-cleanup-outcome — correction
+
+**Question:** Q104 is marked applied. What did the cleanup through Orca's window actually remove?
+**Options considered:** —
+**Chosen:** The three test chat tabs `sa-title-check-advisor`, `sa-oc-stopped` and `sa-rename-o2` were closed by their own "Close tab" buttons, each name checked first. The workspace `sa-rename-orca` stays: its only control is a web dropdown ("Project actions") whose options cua-driver cannot read, because screen capture waits on a macOS consent only Frank can give (`cua-driver permissions grant`), and Orca's CLI can hide a project but not remove one. `/tmp/sa-rename-orca` stays too, since that project still points at it. A fourth tab, `sa-rename-o`, with a finished agent of the same name, is in that workspace and was not on the cleanup list, so it was left. This corrects Q104's outcome only.
+**Decided-by:** agent
+**Justification:** Choosing a dropdown item blind could run a destructive action that is not the removal; the advisor's rule leaves anything needing Frank's consent intact and reported.
+**Outcome:** applied
+**Ref:** super-advisor/DECISIONS.md Q104
