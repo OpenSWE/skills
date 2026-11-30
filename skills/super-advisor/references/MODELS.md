@@ -11,6 +11,10 @@ unreadable assumes it is the top row of its family. When the chosen row is
 dead, `SKILL.md` says how to tell and what to take next. Launch with the row's
 effort; where the CLI tops out lower, use its top rung.
 
+**Workers.** Any model can be a worker, but Claude Haiku is not a reliable
+one: in three live Orca terminal runs, it asked the user a question that the
+task named, in a dialog, instead of giving it to the advisor (Q125).
+
 | Rank | Model | Family | Effort | Pass@1 |
 |---:|---|---|---|---:|
 | 1 | `gpt-6-astra` | openai | xhigh | 74.1 |

@@ -928,7 +928,8 @@ class Orca:
         if r.get("handle") and ansi:   # the screen, as `rename` reads it for a draft (plain text: Orca sends no ANSI)
             return run("orca", "terminal", "read", "--terminal", r["handle"])[1]
         if r.get("orcaSessionId"):
-            return run("orca", "agent", "read", r["orcaSessionId"], "--limit", str(lines or 6))[1]
+            # Orca refuses --limit above 100; ADVISOR.md reads 400 rows
+            return run("orca", "agent", "read", r["orcaSessionId"], "--limit", str(min(lines or 6, 100)))[1]
         if r.get("handle"):   # no conversation yet: the terminal's own text
             return run("orca", "terminal", "read", "--terminal", r["handle"], "--limit", str(lines or 6))[1]
         return ""

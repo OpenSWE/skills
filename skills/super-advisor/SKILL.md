@@ -152,7 +152,13 @@ again, and name the advisor from the `name` that second `whoami` prints;
 never from the first. `rename` also sets your CLI's own session name in
 terminal mode. When it refuses a
 name the user typed, show its reason and ask once more in plain text; never
-change the name yourself.
+change the name yourself. Then go straight to *Create or reuse the advisor*
+and *Hand off*: no step of the user's task comes before the advisor exists,
+not even a question the task tells you to ask the user. That question goes
+to the advisor, who answers for the user, even when the user's own words say
+"ask me": by starting the pair, the user named the advisor to answer for
+them. Put it at the end of the handoff, in plain text, never in
+`AskUserQuestion` or another dialog, which the advisor cannot answer.
 
 **A dead advisor overrides the choice.** Before ending any turn while the pair
 is live, read its pane once: `mux read "$advisor"`.

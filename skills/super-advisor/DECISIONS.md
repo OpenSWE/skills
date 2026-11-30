@@ -1087,3 +1087,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "fix 4 in SKILL.md and release". In the Q120 live pair, a Sonnet worker in an Orca terminal read "agent mode" as its own mode and asked the harness question; the user's harness answer `claude: claude-opus-5` then overrode the chosen model, claude-fable-5-1.
 **Outcome:** applied
 **Ref:** super-advisor/SKILL.md (*Ask the user*); Q120
+
+## Q125 — super-advisor/create-before-the-task
+
+**Question:** Why did a Haiku worker skip `create`, and what should `SKILL.md` say?
+**Options considered:** leave `SKILL.md` as it was; say that `create` and the handoff come before any step of the task, and that a question the task names goes to the advisor (chosen); more wording for Haiku; mark Haiku as an unreliable worker (chosen).
+**Chosen:** After *Rename yourself first*, `SKILL.md` says: go straight to `create` and the handoff; no step of the task comes before the advisor exists, not even a question the task tells you to ask the user; that question goes to the advisor, even when the user's words say "ask me", at the end of the handoff in plain text, never in a dialog. `MODELS.md` says Claude Haiku is not a reliable worker. `mux read` in Orca caps `orca agent read --limit` at 100.
+**Decided-by:** user
+**Justification:** "do 3 now", then "yes" to releasing with the Haiku note. Replay of the Q120 run 2: after `rename` and `get <name>-advisor` (gone), the Haiku worker asked "red or blue?" with `AskUserQuestion` and never ran `create`. Three live Haiku runs in an Orca terminal, same task: (1) with the create sentence, it ran `create`, then asked the user in a dialog ("You asked for your own answer"); (2) with the advisor sentence, its handoff said "The worker asks the color question itself… because the user asked for that", then it asked in a dialog; (3) with the "ask me" clause, it put the question into the chooser dialog before any advisor existed. A Sonnet worker passed the same task in Q120. All three chooser dialogs asked only the model (Q124 holds); Haiku launched `claude/claude-fable-5-1[1m]` and the chat ran (Q120's strip holds). The advisor's log showed `orca agent read` refusing `--limit 400` ("--limit can be at most 100"); with the cap a 400-row read of a real chat returned its text.
+**Outcome:** applied; Haiku still asks the user directly
+**Ref:** super-advisor/SKILL.md (*Rename yourself first*), references/MODELS.md (*Workers*), scripts/mux.py (`Orca.read`); Q120, Q124
