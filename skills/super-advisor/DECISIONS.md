@@ -1067,3 +1067,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "the opencode CLI's `/rename` pop up a dialog, can tmux, herdr and orca-terminal type text into the dialog? better perform live check", then "we want that change and a release". Live, OpenCode 1.19.6: typed by hand, the dialog renamed the session in tmux (`send-keys -l` and `paste-buffer -p`), Herdr and an Orca terminal; a `\x15` sent as text cleared the field in all three. Under the new `mux rename`, run by OpenCode itself during its turn, the session became `oc-live-h` in Herdr (and the Herdr agent with it) and `oc-live-o` in an Orca terminal (`whoami` read `oc-live-o` from the agent row; OpenCode retitles the terminal `OC | <name>`). Claude Code (Haiku) in an Orca terminal ran `mux rename cc-live-o`: its session file holds `customTitle: cc-live-o`, and the command did not reach the model. OpenCode cannot pair in tmux (no OSC 7501), so only the hand test covers tmux. Orca's screen has no ANSI, so there a dim suggestion reads as a draft and the step is skipped, which is safe.
 **Outcome:** applied
 **Ref:** super-advisor/scripts/mux.py (`draft`, `rename`, `type_rename`, `Orca.read`, `Orca.type_self`), scripts/mux_selftest.py, references/HARNESS-CLIS.md (OpenCode row and legend), references/VERBS.md (*The CLI's own session name*)
+
+## Q123 — super-advisor/selftest-clean-env
+
+**Question:** Must the self-tests pass outside the shell that wrote them?
+**Options considered:** leave them reading the caller's variables; set every variable a test depends on (chosen).
+**Chosen:** `mux_selftest.py` clears `TERM_PROGRAM` and `ORCA_AGENT_SESSION_ID` for the `rename` cases and restores them after, and it checks that an Orca chat types no rename. `watchdog_selftest.py` gives its fake Herdr shell `HERDR_PANE_ID`.
+**Decided-by:** user
+**Justification:** "roll out the super-advisor for all hosts". After the fleet pulled 2.13.0, `mux_selftest.py` failed on all seven hosts and under `env -i` here: an earlier case leaves `ORCA_AGENT_SESSION_ID` set, so `rename` read the mode as `orca-chat` (Q122's gate), and the author's Herdr shell had hidden it. `watchdog_selftest.py` failed under `env -i` since Q115 (2.11.3), which refuses a Herdr shell with no `HERDR_PANE_ID`. Both now pass with no variables set, under tmux, and in an Orca chat. `mux.py` and `watchdog.py` are unchanged.
+**Outcome:** applied
+**Ref:** super-advisor/scripts/mux_selftest.py, scripts/watchdog_selftest.py; Q115, Q122

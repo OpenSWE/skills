@@ -408,6 +408,9 @@ class Fake:
         return "ok"
 
 
+env1 = dict(os.environ)   # rename types outside an Orca chat only: keep the earlier sections' and the caller's mode out
+for k in ("TERM_PROGRAM", "ORCA_AGENT_SESSION_ID"):
+    os.environ.pop(k, None)
 oh, mux.own_harness = mux.own_harness, lambda kinds, pid=None: "claude"
 ocs, mux.own_cline_session = mux.own_cline_session, lambda: ""
 assert mux.rename(Fake, "w-advisor")["error"] == "name"
@@ -428,12 +431,16 @@ mux.own_harness, Fake.sent = (lambda kinds, pid=None: "opencode"), []           
 sl, mux.time.sleep = mux.time.sleep, lambda s: None
 Fake.screen = oc("")
 assert mux.rename(Fake, "o")["session"] == "set with /rename" and Fake.sent == ["/rename", "\x15o"], Fake.sent
+os.environ["ORCA_AGENT_SESSION_ID"] = "x"                                             # an Orca chat has no input box to type into
+assert mux.rename(Fake, "n")["session"] is None and Fake.sent == ["/rename", "\x15o"], Fake.sent
+del os.environ["ORCA_AGENT_SESSION_ID"]
 mux.time.sleep, Fake.screen = sl, claude("")
 mux.own_cline_session = lambda: "s1"                                                  # Cline: renamed from outside, by id
 calls.clear(); Fake.sent.clear()
 assert mux.rename(Fake, "r")["session"] == "set with cline history update" and not Fake.sent
 assert calls == ["cline history update --session-id s1 --title r"], calls
 mux.own_harness, mux.own_cline_session = oh, ocs
+os.environ.clear(); os.environ.update(env1)
 # a Cline session is found only by its own process (local backend), never by the shared hub's
 hub = (57632, "/x/.cline --cline-hub-daemon --cwd /tmp")
 rows = [{"sessionId": "a", "pid": 57632}, {"sessionId": "b", "pid": 57632}, {"sessionId": "c", "pid": 5270}]

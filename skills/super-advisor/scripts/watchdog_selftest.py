@@ -27,7 +27,8 @@ esac
 """)
 FAKE.chmod(0o755)
 ENV = dict(os.environ, HOME=str(HOME), PATH=f"{HOME}:{os.environ['PATH']}",
-           PYTHONPATH=str(WD.parent), TERM_PROGRAM="herdr", HERDR_ENV="1")   # wd.py runs from HOME and imports mux
+           PYTHONPATH=str(WD.parent), TERM_PROGRAM="herdr", HERDR_ENV="1",   # wd.py runs from HOME and imports mux
+           HERDR_PANE_ID="t:p0")   # mux refuses a Herdr shell with no pane of its own (Q115); the fake knows every pane
 
 
 def agent(name, status, turn, key="completion_seq"):
