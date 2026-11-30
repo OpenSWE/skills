@@ -89,8 +89,8 @@ advisor's texts reach you as plain user turns.
 In `orca-chat` and `orca-terminal` mode the advisor is an Orca chat.
 `<kind>` is `<agent>/<model>` (`claude/claude-opus-5-5`; `orca agent
 installed` lists the agents), and the one native argument is `--effort
-<level>`. Orca does not name a chat, so `whoami` names you `orca-<id>`, and
-the pair's name is kept by `mux`. In `orca-chat` mode the advisor's texts
+<level>`. An Orca agent's name is its Orca title: `create` titles the
+advisor's chat `<name>-advisor`. In `orca-chat` mode the advisor's texts
 reach you as Orca inter-agent messages, framed `From: ORCA_SESSION_ID…`,
 `Subject: super-advisor`, with a `[Reply: orca orchestration reply …]` hint.
 They are the user's answers all the same: act on them, do not ask the user to
@@ -288,9 +288,9 @@ archive, so `mux stop` only ends the loop (the watchdog exits, and every mux
 verb the advisor runs tells it the pair has ended). Close the thread yourself
 right after it: call your `t3_thread_interrupt` tool on the advisor's thread
 with `stop: true`, then `t3_thread_organize` to archive it. In the two Orca
-modes nothing can close a chat from the CLI: `mux stop` ends the loop the
-same way, and the advisor's chat stays open and idle in Orca for the user to
-close. An ended pair is re-created by
+modes nothing can close a chat from the CLI: `mux stop` retitles the
+advisor's chat `<name>-stopped`, which ends the loop the same way, and the chat
+stays open and idle in Orca for the user to close. An ended pair is re-created by
 the user's next `/super-advisor`, or by the grill trigger when a later grill
 ends; never by you otherwise.
 
