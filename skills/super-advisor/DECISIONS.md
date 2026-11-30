@@ -877,3 +877,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** The advisor's own correction, sent in the pair. The answer "Q102 c, then commit and push" reached the worker as a plain prompt from the advisor.
 **Outcome:** applied
 **Ref:** super-advisor/DECISIONS.md Q102, /tmp/super-advisor-2.8.0-report.md
+
+## Q104 — super-advisor/orca-cleanup-through-ui — orchestration
+
+**Question:** Three Orca test chats (`sa-rename-o2`, `sa-title-check-advisor`, `sa-oc-stopped`) and the test workspace `sa-rename-orca` were left for Frank, because Orca's CLI cannot close a chat and refused to remove that workspace. Should the worker remove them itself?
+**Options considered:** leave them for Frank / the worker removes them through Orca's own window with computer use, checking each one's identity first
+**Chosen:** The worker removes them through Orca's window, one by one, after it checks each name, and touches nothing else. Anything that needs a credential, a consent or a physical act of Frank's stays in place and is reported. Then the worker deletes `/tmp/sa-rename-orca`.
+**Decided-by:** agent
+**Justification:** The read-only leaf advisor's answer in the pair, acting for Frank: the CLI's missing close is no reason to keep the cleanup manual. No other advisor or agent takes part.
+**Outcome:** applied
+**Ref:** super-advisor/DECISIONS.md Q103, /tmp/super-advisor-2.8.0-report.md
