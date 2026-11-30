@@ -242,6 +242,7 @@ class Herdr:
     def type_self(cls, text):
         pane = os.environ.get("HERDR_PANE_ID", "")
         run("herdr", "pane", "send-text", pane, text)
+        time.sleep(1)   # Kimi Code takes an Enter right after typed text as a new line
         return cls.word(*run("herdr", "pane", "send-keys", pane, "enter"))
 
     @classmethod
@@ -388,6 +389,7 @@ class Tmux:
     def type_self(cls, text):
         pane = os.environ.get("TMUX_PANE", "")
         run("tmux", "send-keys", "-t", pane, "-l", text)
+        time.sleep(1)   # Kimi Code takes an Enter right after typed text as a new line
         return "ok" if run("tmux", "send-keys", "-t", pane, "Enter")[0] == 0 else "gone"
 
     @classmethod

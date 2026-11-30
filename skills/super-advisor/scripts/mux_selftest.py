@@ -322,7 +322,8 @@ assert mux.draft(claude("")) == "empty" and mux.draft(claude("fix the bug")) == 
 assert mux.draft(claude("\x1b[2mtry the tests\x1b[0m")) == "empty"                  # a dim suggestion is no draft
 assert mux.draft("no input row here") == "unknown"
 cmds = mux.session_commands()
-assert cmds["claude"] == "/rename" and cmds["pi"] == "/name" and "kimi" not in cmds, cmds
+assert cmds["claude"] == "/rename" and cmds["pi"] == "/name" and cmds["kimi"] == "/title", cmds
+assert "kiro" not in cmds and "opencode" not in cmds, cmds        # none ¶: no command to type
 tree = {9: (8, "zsh -c x"), 8: (7, "/usr/local/bin/cursor-agent --x"), 7: (1, "launchd")}
 pp, mux.proc_parent = mux.proc_parent, lambda p: tree.get(p, (0,))[0]
 calls.clear(); replies[:] = [(0, tree[8][1])]

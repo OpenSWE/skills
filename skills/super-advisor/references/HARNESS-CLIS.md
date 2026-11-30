@@ -31,7 +31,9 @@ The launch recipe is in `SKILL.md`; a row supplies its `<kind>` and `<native
 arguments>`. *Rename* is the CLI's own command that names its session, which
 `mux.py rename` types into the CLI's input box in terminal mode; a `§` there
 marks a command read from the CLI's help or binary and never run; every
-command now in the column passed a live test in an idle session (Q108, Q109).
+command now in the column passed a live test in an idle session (Q108, Q109,
+Q114). `mux.py` waits 1 s between the command and its Enter: Kimi Code takes
+an Enter that follows typed text at once as a new line.
 `¶` marks a CLI whose rename `mux.py` cannot type as one line: Kiro's `/title`
 sets only the terminal title, OpenCode's `/rename <name>` reaches the model (its
 rename is a dialog), and Cline has no rename command in its session (only
@@ -48,7 +50,7 @@ rename is a dialog), and Cline has no rename command in its session (only
 | [Devin](https://devin.ai/cli) | `devin` | id | `--config <skill-dir>/harness/devin.json --permission-mode bypass --respect-workspace-trust false --model <model-id>` | `/rename-session` |
 | [Grok Build](https://x.ai/build) | `grok` | `high` ‡ | `--permission-mode dontAsk --allow 'Bash(herdr *)' --allow 'Bash(python3 <skill-dir>/scripts/mux.py *)' --allow Read --allow Grep --allow WebSearch --allow WebFetch --deny Edit --deny MCPTool --disallowed-tools write,search_replace --reasoning-effort <effort> -m <model-id>` | `/rename` |
 | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/cli) | `hermes` | `ultra` | `--reasoning <effort> chat --yolo -t terminal,web --provider <provider> -m <model-id>` | `/title` |
-| [Kimi Code](https://github.com/MoonshotAI/kimi-code) | `kimi` | config | `--auto --agent-file <skill-dir>/harness/kimi.md -m <model-id>` | none |
+| [Kimi Code](https://github.com/MoonshotAI/kimi-code) | `kimi` | config | `--auto --agent-file <skill-dir>/harness/kimi.md -m <model-id>` | `/title` |
 | [Kiro](https://kiro.dev/cli/) | `kiro` | `max` | `chat --agent super-advisor --effort <effort>`, after copying `<skill-dir>/harness/kiro.json` to `~/.kiro/agents/super-advisor.json` with its `model` field set to `<model-id>` (no model flag; the agent file carries it) | none ¶ |
 | [oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp` | `max` | `--approval-mode write --config <skill-dir>/harness/omp.yml --tools read,grep,glob,bash,web_search --no-extensions -e ~/.omp/agent/extensions/herdr-omp-agent-state.ts --thinking=<effort> --model <model-id>` | `/rename` |
 | [OpenCode](https://github.com/anomalyco/opencode) | `opencode` | none | `-m <provider>/<model-id>` with `OPENCODE_CONFIG=<skill-dir>/harness/opencode.json` in the pane's environment | none ¶ |

@@ -977,3 +977,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "remove support for amp since it is not an opensource project and doesn't support BYOK". Evidence: its npm package's `LICENSE.md` reads "© Sourcegraph Inc. All rights reserved", with no source repository; Amp has no model or provider flag (`--mode` maps to Amp's own models), and its only key is the Amp account's.
 **Outcome:** applied
 **Ref:** super-advisor/references/HARNESS-CLIS.md, super-advisor/README.md; Q110
+
+## Q114 — super-advisor/kimi-title
+
+**Question:** Kimi Code has a built-in `/title`; should `mux rename` use it, and how must it be typed?
+**Options considered:** keep Kimi's *Rename* cell `none`; set it to `/title` and have `type_self` wait 1 s between the text and its Enter, in Herdr and tmux (chosen).
+**Chosen:** Kimi's *Rename* cell is `/title`, and `type_self` sleeps 1 s before Enter in both terminal backends. Kimi Code 2.8.1 takes an Enter sent right after typed text as a new line: twice, `/title <name>` with an immediate Enter only added an empty line, and a second Enter submitted it; with a 1.5 s pause one Enter did.
+**Decided-by:** user
+**Justification:** "the kimi CLI has a built-in `/title` command, test it", then "Q1 yes". Live proof in Herdr: a Kimi agent (`kimi --auto`) ran `mux rename sa-kimi-mux` during its own turn and got `"session": "set with /title"`; Kimi printed "Session title set to: sa-kimi-mux", its session `state.json` holds `"title": "sa-kimi-mux"` with `isCustomTitle: true`, and Herdr's name is `sa-kimi-mux`. A Claude Code (haiku) agent did the same with `/rename` ("Session renamed to: sa-cc-mux"), so the pause breaks nothing there.
+**Outcome:** applied
+**Ref:** super-advisor/references/HARNESS-CLIS.md (Kimi row, *Rename* note), scripts/mux.py (`type_self`), scripts/mux_selftest.py; Q108
