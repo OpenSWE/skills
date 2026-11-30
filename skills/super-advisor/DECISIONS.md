@@ -917,3 +917,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** The advisor's spot-check of `SKILL.md` against Q106 found the two instructions could reuse the pre-rename name; the smallest fix is one paragraph, within 2.9.0's scope.
 **Outcome:** applied
 **Ref:** super-advisor/SKILL.md, Rename yourself first; Q106
+
+## Q108 — super-advisor/cli-rename-live-check
+
+**Question:** The *Rename* column marked every CLI command but Claude Code's `/rename` with `§`, read from help or a binary and never run. Which of them work?
+**Options considered:** keep the column as read; correct it from a live test of each command (chosen).
+**Chosen:** Each `§` CLI was started in a scratch Herdr pane, idle in a new session, and its command typed the way `mux rename` types it (`herdr pane send-text`, then Enter); the screen showed the result. Working, `§` dropped: codex `/rename` (status line `sa-codex-ok`), pi `/name` ("Session name set"), agy `/rename` ("Conversation renamed"; a first try in a brand-new session said "no active conversation"), devin `/rename-session` ("Session renamed"), grok `/rename` ("Session renamed"), hermes `/title` ("queued … will be saved on first message"), qodercli `/rename` (name in the input border). Wrong: omp 19.3.0 sends `/title` and `/name` to the model, which only claims a rename; its command is `/rename` ("Session renamed to …"), now in the row. Kiro V3's `/title` sets only the terminal window title and Kiro has no session rename, so the cell is `none ¶`. OpenCode 1.19.6's `/rename <name>` reaches the model; a bare `/rename` opens a "Rename Session" dialog (Ctrl+U, the name, Enter worked), which `mux.py` cannot type as one line, so the cell is `none ¶`. Cline (login expired) and Cursor (browser sign-in) were not tested and keep `§`.
+**Decided-by:** user
+**Justification:** "perform live e2e tests about this", then "yes" to correcting the column. Only Claude Code's command has run mid-turn under `mux rename`; these ran at idle. Typing OpenCode's dialog would need new code, left out.
+**Outcome:** applied
+**Ref:** super-advisor/references/HARNESS-CLIS.md, Rename column and its note
