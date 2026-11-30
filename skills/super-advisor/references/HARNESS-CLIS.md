@@ -24,7 +24,8 @@ paragraph. `†` marks a row not yet launched from this skill (copilot: no
 working login on the reference host); the launch is `scripts/launch-test.sh`,
 one live row per run. `‡` marks a top rung the CLI's docs do not state. `§`
 marks a row whose `mux.py` allow rule, added with the shared script, has not
-passed a launch: Qoder's account was out of credit.
+passed a launch: Qoder's account was out of credit. `✗` marks a CLI that is
+not supported: the chooser never offers it, for the worker or the advisor.
 
 The launch recipe is in `SKILL.md`; a row supplies its `<kind>` and `<native
 arguments>`. *Rename* is the CLI's own command that names its session, which
@@ -41,7 +42,7 @@ rename is a dialog), and Cline has no rename command in its session (only
 | [Amp](https://ampcode.com/docs/cli) | `amp` | mode | `--mode <mode>` | none |
 | [Antigravity](https://antigravity.google/docs/cli/overview/) | `agy` | `high` | `--dangerously-skip-permissions --effort <effort> --model <model-id>` | `/rename` |
 | [Claude Code](https://code.claude.com/docs/en/overview) | `claude` | `max` | `--permission-mode dontAsk --disallowedTools Edit,Write,NotebookEdit --allowedTools "Bash(herdr:*) Bash(python3 <skill-dir>/scripts/mux.py:*) Read Grep Glob WebSearch WebFetch" --effort <effort> --model '<model-id>' --strict-mcp-config` | `/rename` |
-| [Cline](https://cline.bot/cli) | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/scripts/mux.py *"]}'` in the pane's environment | none ¶ |
+| [Cline](https://cline.bot/cli) ✗ | `cline` | `xhigh` | `--auto-approve true -m <model-id> -P <provider> --thinking <effort>` with `CLINE_COMMAND_PERMISSIONS='{"allow":["herdr *","python3 <skill-dir>/scripts/mux.py *"]}'` in the pane's environment | none ¶ |
 | [Codex](https://github.com/openai/codex) | `codex` | `max` | `-a never -c default_permissions="super-advisor" -c 'permissions.super-advisor.extends=":read-only"' -c 'permissions.super-advisor.network.enabled=true' -c "permissions.super-advisor.network.unix_sockets={\"$HERDR_SOCKET_PATH\"=\"allow\"}" -c 'shell_environment_policy.set.HERDR_ENV="1"' -c 'shell_environment_policy.set.TERM_PROGRAM="herdr"' -c "shell_environment_policy.set.HERDR_SOCKET_PATH=\"$HERDR_SOCKET_PATH\"" --search -c "projects={\"<repo-root>\"={trust_level=\"trusted\"}}" -c model_reasoning_effort=<effort> -m <model-id>` plus one `-c mcp_servers.<name>.enabled=false` per server in `~/.codex/config.toml` (see below) | `/rename` |
 | [Copilot](https://github.com/features/copilot/cli) † | `copilot` | `max` | `--allow-all-tools --deny-tool write --deny-tool memory --excluded-tools task --no-ask-user --disable-builtin-mcps --reasoning-effort <effort> --model <model-id>` | none |
 | [Cursor](https://cursor.com/cli) | `cursor` | id | `--mode=ask -f --trust --model <model-id>` | `/rename` |
@@ -108,7 +109,14 @@ dots in the path.
 
 **Claude Code.** Keep `'<model-id>'` quoted: zsh globs the `[1m]` suffix.
 
-**Cline.** Its first run on a host shows a one-time "Cline Desktop" notice
+**Cline** is not supported (Q110). It runs every session's commands in one
+shared background process, `cline --cline-hub-daemon`, which keeps the
+environment of the pane that first started it. So in a later session
+`HERDR_PANE_ID` names that first pane, even after it has closed, and `mux
+whoami` returns a dead or wrong pane. The process tree cannot tell the
+sessions apart either: several `cline history` rows share the daemon's pid.
+
+Its first run on a host shows a one-time "Cline Desktop" notice
 that holds the start until a key is pressed (`agent start` times out); any
 interactive run dismisses it for good
 (`~/.cline/data/settings/cli-notices.json`).

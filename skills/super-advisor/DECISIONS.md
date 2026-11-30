@@ -937,3 +937,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "cline and cursor are signed in now", following Q108's "yes" to correcting the column from live tests.
 **Outcome:** applied
 **Ref:** super-advisor/references/HARNESS-CLIS.md, Rename column and its note; Q108
+
+## Q110 — super-advisor/cline-unsupported
+
+**Question:** Should `mux rename` set a Cline session's title with `cline history update`, found by matching this script's parent pid to a `cline history` row? And can Cline run as a harness at all?
+**Options considered:** (a) drop the Cline rename, keep `none ¶`, record the finding (chosen); (b) match by pid plus cwd plus latest update, still a guess when two sessions share a folder. For the harness: mark Cline unsupported (chosen) or leave the row.
+**Chosen:** (a), and Cline is marked `✗`, never offered by the chooser. The code was written and its self-test passed, but the live test failed: a Cline agent in pane `w8S:p35` ran `mux rename` in its turn and got `{"error": "gone"}`. Cline 3.0.76 runs every session's commands in one shared process, `cline --cline-hub-daemon` (pid 57632, started at 01:59 from the first Cline test with `--cwd /tmp/sa-rn`). Its environment is the first pane's: inside the later session `HERDR_PANE_ID` was `w8S:p2R`, a closed pane, so `whoami` printed it. Four `cline history` rows in different folders shared pid 57632, so the pid match could rename another session, perhaps the user's. The code was reverted and never committed. Q89's launch test passed only because the daemon was new then.
+**Decided-by:** user
+**Justification:** "Q2 a, Q3 yes", on the evidence above.
+**Outcome:** applied
+**Ref:** super-advisor/references/HARNESS-CLIS.md (Cline row, `✗` mark, Cline note), SKILL.md (chooser skips `✗`); Q89, Q109
