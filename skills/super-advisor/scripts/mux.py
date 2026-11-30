@@ -589,10 +589,7 @@ def websocket(port, path, headers, hello, request, done):
             return None
         if hello:
             sock.sendall(frame(json.dumps(hello)))
-            for m in receive():   # the server's first message: a refusal ends here, else it takes requests
-                found = done(m)
-                if found:
-                    return found
+            receive()   # the server's first message: from here it takes requests
         sock.sendall(frame(json.dumps(request)))
         for _ in range(500):
             for m in receive():
@@ -607,57 +604,6 @@ def websocket(port, path, headers, hello, request, done):
     finally:
         if sock:
             sock.close()
-
-
-def pick_terminal(terminals, want):
-    """The one terminal `want` names, in `paseo terminal kill`'s order: exact id, unique id prefix,
-    exact title or name, unique substring of it (both case-insensitive); None unless exactly one."""
-    w = want.lower()
-    label = lambda t: (t.get("title") or t.get("name") or "").lower()
-    one = lambda xs: xs[0] if len(xs) == 1 else None
-    return (next((t for t in terminals if t["id"] == want), None)
-            or one([t for t in terminals if t["id"].lower().startswith(w)])
-            or one([t for t in terminals if label(t) == w])
-            or one([t for t in terminals if w in label(t)]))
-
-
-def paseo_terminal_rename(want, title):
-    """Rename a terminal on the local Paseo daemon, as the app's Rename does: the Paseo CLI has no command for
-    it. A utility outside the pair; on another host, run it there over ssh."""
-    home = Path.home() / ".paseo"
-    try:
-        port = int(json.loads((home / "paseo.pid").read_text())["listen"].rsplit(":", 1)[1])
-        token = (home / "local-credential").read_text().strip()
-    except (OSError, ValueError, KeyError):
-        return {"error": "no local Paseo daemon (~/.paseo/paseo.pid or local-credential missing)"}
-    hello = {"type": "hello", "clientId": "super-advisor-" + uuid.uuid4().hex[:8], "clientType": "cli",
-             "protocolVersion": 1, "auth": {"kind": "localCredential", "token": token},
-             "capabilities": {"hello_rejection": True}}
-
-    def ask(message, reply):   # one request per connection; the reply comes wrapped in a session message
-        def done(m):
-            if m.get("type") == "hello.rejected":
-                return {"error": "daemon refused the sign-in: " + str(m.get("reason"))}
-            inner = m.get("message") or {}
-            p = inner.get("payload") or {}
-            return p if inner.get("type") == reply and p.get("requestId") == message["requestId"] else None
-        return websocket(port, "/ws", {}, hello, {"type": "session", "message": message}, done) \
-            or {"error": "no reply from the Paseo daemon on port %d" % port}
-
-    got = ask({"type": "list_terminals_request", "requestId": str(uuid.uuid4())}, "list_terminals_response")
-    if "error" in got:
-        return got
-    terminals = got.get("terminals") or []
-    hit = pick_terminal(terminals, want)
-    if not hit:
-        return {"error": f'no single terminal matches "{want}"',
-                "terminals": [f'{t["id"][:8]}  {t.get("title") or t.get("name") or ""}  {t.get("cwd", "")}'
-                              for t in terminals]}
-    got = ask({"type": "terminal.rename.request", "terminalId": hit["id"], "title": title,
-               "requestId": str(uuid.uuid4())}, "terminal.rename.response")
-    if got.get("error") or not got.get("success"):
-        return {"error": got.get("error") or "rename refused"}
-    return {"id": hit["id"], "from": hit.get("title") or hit.get("name") or "", "title": title}
 
 
 class T3Thread:
@@ -1074,14 +1020,8 @@ def main(argv):
     sub.add_parser("stop").add_argument("target")
     n = sub.add_parser("notify")
     n.add_argument("title"), n.add_argument("body")
-    t = sub.add_parser("paseo-terminal-rename")
-    t.add_argument("terminal"), t.add_argument("title")
     cut = argv.index("--") if "--" in argv else len(argv)   # all after a bare -- is the CLI's own
     a, native = p.parse_args(argv[:cut]), argv[cut + 1:]
-    if a.verb == "paseo-terminal-rename":   # needs no mode: it talks to the local daemon, from any shell
-        out = paseo_terminal_rename(a.terminal, a.title)
-        print(json.dumps(out))
-        return 1 if "error" in out else 0
     b = backend()
     if a.verb == "whoami":
         out = b.whoami()

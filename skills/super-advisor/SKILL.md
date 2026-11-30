@@ -47,8 +47,8 @@ mux whoami     # → {"mode", "id", "name", "cmdline"}
 ```
 
 `mode` is where you run. Terminal mode: `herdr`, `tmux` or `orca-terminal`.
-Agent mode: `paseo-agent`, `orca-chat` or `t3-thread`. A `paseo-terminal`
-worker is refused. When `whoami` prints `not supported`, tell the
+Agent mode: `paseo-agent`, `orca-chat` or `t3-thread`. A worker in a Paseo
+terminal is refused. When `whoami` prints `not supported`, tell the
 user and stop; on the grill trigger, say so in one line and proceed alone, as
 when no eligible model or CLI is installed or the advisor's model is at its
 quota. A trigger never stalls the work. In `herdr` mode, read
@@ -77,7 +77,7 @@ for claude, `full-access` for codex) and `--thinking <id>`. Paseo marks each
 message with its sender, so the advisor's texts reach you as messages from
 the agent `<your-name>-advisor`, not as the user's. They are the user's
 answers all the same: act on them as this file says, and do not ask the user
-to confirm them. A `paseo-terminal` worker is not supported: the Paseo CLI
+to confirm them. A worker in a Paseo terminal is not supported: the Paseo CLI
 exposes no terminal-agent state, though Paseo itself tracks it, so start the
 worker as a Paseo agent.
 

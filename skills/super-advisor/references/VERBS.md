@@ -24,19 +24,15 @@ each mode.
   sends it a message, which lands as a user turn, and reads its reply from the
   tool.
 - **Mode names**, as `mux whoami` prints them: `tmux`, `herdr`,
-  `orca-terminal`, `paseo-terminal` (terminal mode); `paseo-agent`,
-  `orca-chat`, `t3-thread` (agent mode). The last two keep the tool's own
+  `orca-terminal` (terminal mode); `paseo-agent`, `orca-chat`, `t3-thread`
+  (agent mode). The last two keep the tool's own
   noun: Orca calls an agent-mode session a chat, and T3 Code calls it a
   thread.
 
-The skill supports every mode but one: it refuses a `paseo-terminal` worker,
-because the Paseo CLI exposes no terminal-agent state, though Paseo itself
-tracks it (*Gates*).
+Paseo has both modes, but the skill uses its agent mode only: a worker in a
+Paseo terminal is refused (*Gates*).
 
-**Status.** The six implemented mode names (`tmux`, `herdr`, `paseo-agent`,
-`orca-chat`, `orca-terminal`, `t3-thread`) have each passed a live pair run.
-The `paseo-terminal` column below is the plan that failed its gate, not an
-implementation.
+**Status.** The six modes have each passed a live pair run.
 
 ## Finding the mode
 
@@ -48,7 +44,7 @@ come first, because an ADE's variable passes to anything its agent starts.
 | 1 | `TERM_PROGRAM=tmux` and `$TMUX` set | `tmux` | tmux pane, split right |
 | 2 | `TERM_PROGRAM=herdr` and `HERDR_ENV=1` | `herdr` | Herdr pane, split right |
 | 3 | `TERM_PROGRAM=Orca` and `ORCA_TERMINAL_HANDLE` set | `orca-terminal` | Orca chat |
-| 4 | `TERM_PROGRAM=kitty` and `PASEO_TERMINAL_ID` set | `paseo-terminal` | not supported (*Gates*) |
+| 4 | `TERM_PROGRAM=kitty` and `PASEO_TERMINAL_ID` set | none: a Paseo terminal | refused (*Gates*) |
 | 5 | `PASEO_AGENT_ID` set, whatever `TERM_PROGRAM` holds | `paseo-agent` | Paseo agent |
 | 6 | `ORCA_AGENT_SESSION_ID` set | `orca-chat` | Orca chat |
 | 7 | `T3CODE_THREAD_ID` set | `t3-thread` | T3 thread |
@@ -81,28 +77,27 @@ agent-mode advisor's watchdog is a detached process that the worker starts.
 | `keys` | Send single keys (`right`, `enter`, `esc`). Terminal mode only. | advisor |
 | `stop` | End the pair: remove the `-advisor` flag, interrupt the advisor, close or archive it. | worker |
 | `notify` | Tell the user something when no agent is there to read it. | watchdog |
-| `paseo-terminal-rename <terminal> <title>` | A utility outside the pair, from any shell: rename a terminal on the local Paseo daemon, as the app's Rename does (the Paseo CLI has no command for it). `<terminal>` is an exact id, a unique id prefix, an exact title or name, or a unique substring of it; with no single match it exits 1 and lists the terminals. Local daemon only: for another host, run it there over `ssh`. | user |
 
 `create` and `stop` always act on the advisor, and `keys` always acts on the
-worker. The others act on either. With an `orca-terminal` or `paseo-terminal`
-worker, the worker is in terminal mode and the advisor in agent mode, so those
-cells name both halves.
+worker. The others act on either. With an `orca-terminal` worker,
+the worker is in terminal mode and the advisor in agent mode, so those cells
+name both halves.
 
 ## Terminal mode
 
-| Verb | `tmux` | `herdr` | `paseo-terminal` | `orca-terminal` |
-|---|---|---|---|---|
-| `whoami` | `$TMUX_PANE`; model from own process args | `$HERDR_PANE_ID` + `agent get`; command line from `pane process-info` | `$PASEO_TERMINAL_ID`; model from own process args | the `orca agent list --json` row whose `paneKey` is `$ORCA_PANE_KEY`; listed only after the agent's first turn; model unknown |
-| `name` | `#{@name}` of `$TMUX_PANE`; refused as `whoami` is without program status | `agent get $HERDR_PANE_ID` → `result.agent.name` | none (gate failed) | the `title` of its own row in `orca agent list --json` |
-| `rename` | `set-option -p @name` on `$TMUX_PANE` | `agent rename $HERDR_PANE_ID <name>` | none (gate failed) | `orca terminal rename --terminal $ORCA_TERMINAL_HANDLE --title <name>` |
-| `create` | `split-window -h -d -c "$PWD"`, `set-option -p @name`, then `send-keys` the watchdog and the CLI | `pane split`, `pane run` the watchdog, `agent start` | as `paseo-agent` | as `orca-chat` |
-| `get` | `list-panes -a -F '#{pane_id} #{@name} #{pane_program_state} …'`; the turn is counted in the pane options `@mux_state` and `@mux_turn` | `agent get` | worker: **none** (gate failed). Advisor: as `paseo-agent` | as `orca-chat`, for both halves |
-| `wait` | poll `get` | `agent wait` | worker: poll `get`. Advisor: as `paseo-agent` | poll `get` every 2 s |
-| `read` | `capture-pane -p -S -400`; `-e` for ANSI | `agent read` | worker: `paseo terminal capture --ansi`. Advisor: as `paseo-agent` | `orca agent read <id> --limit N`: the conversation, not the screen, for both halves |
-| `prompt` | `set-buffer` + `paste-buffer -p` (a bracketed paste, so a newline does not submit), then `send-keys Enter` | `agent prompt` | worker: `paseo terminal send-keys -l`, then Enter. Advisor: as `paseo-agent` | worker: `orca terminal send --terminal <handle> --text … --enter`, the handle found in `orca terminal list --json` by `recordedPaneKey`. Advisor: as `orca-chat` |
-| `keys` | `send-keys Right`, `Enter`, `Escape` | `agent send-keys` | `paseo terminal send-keys <key>` | none: with no ANSI read there is no suggestion to accept |
-| `stop` | `set-option -p -u @name`, `send-keys Escape`, `kill-pane` | `agent rename --clear`, `agent send-keys esc`, `pane close` | as `paseo-agent` | as `orca-chat` |
-| `notify` | `display-message` (the status line) | `notification show` | log line | log line |
+| Verb | `tmux` | `herdr` | `orca-terminal` |
+|---|---|---|---|
+| `whoami` | `$TMUX_PANE`; model from own process args | `$HERDR_PANE_ID` + `agent get`; command line from `pane process-info` | the `orca agent list --json` row whose `paneKey` is `$ORCA_PANE_KEY`; listed only after the agent's first turn; model unknown |
+| `name` | `#{@name}` of `$TMUX_PANE`; refused as `whoami` is without program status | `agent get $HERDR_PANE_ID` → `result.agent.name` | the `title` of its own row in `orca agent list --json` |
+| `rename` | `set-option -p @name` on `$TMUX_PANE` | `agent rename $HERDR_PANE_ID <name>` | `orca terminal rename --terminal $ORCA_TERMINAL_HANDLE --title <name>` |
+| `create` | `split-window -h -d -c "$PWD"`, `set-option -p @name`, then `send-keys` the watchdog and the CLI | `pane split`, `pane run` the watchdog, `agent start` | as `orca-chat` |
+| `get` | `list-panes -a -F '#{pane_id} #{@name} #{pane_program_state} …'`; the turn is counted in the pane options `@mux_state` and `@mux_turn` | `agent get` | as `orca-chat`, for both halves |
+| `wait` | poll `get` | `agent wait` | poll `get` every 2 s |
+| `read` | `capture-pane -p -S -400`; `-e` for ANSI | `agent read` | `orca agent read <id> --limit N`: the conversation, not the screen, for both halves |
+| `prompt` | `set-buffer` + `paste-buffer -p` (a bracketed paste, so a newline does not submit), then `send-keys Enter` | `agent prompt` | worker: `orca terminal send --terminal <handle> --text … --enter`, the handle found in `orca terminal list --json` by `recordedPaneKey`. Advisor: as `orca-chat` |
+| `keys` | `send-keys Right`, `Enter`, `Escape` | `agent send-keys` | none: with no ANSI read there is no suggestion to accept |
+| `stop` | `set-option -p -u @name`, `send-keys Escape`, `kill-pane` | `agent rename --clear`, `agent send-keys esc`, `pane close` | as `orca-chat` |
+| `notify` | `display-message` (the status line) | `notification show` | log line |
 
 ## Agent mode
 
@@ -144,17 +139,9 @@ that fails its gate ships as "not supported", with the reason.
   program status; newer than 3.8). The worker and the advisor must each report
   it: Claude Code, Codex or pi. There is no screen heuristic. `whoami` exits
   with the reason when the worker's own pane shows no status.
-- **`paseo-terminal` worker** (failed): a Paseo terminal does not answer the
-  OSC 7501 probe (it replies to the device-attributes query only), and
-  `paseo terminal ls` shows no state. Paseo tracks a terminal agent through
-  its own hooks, which the CLI does not expose. `mux.py` says so and tells the
-  user to start the worker as a Paseo agent. `name` and `rename` are refused
-  there too (Q102): the app's Rename (`terminal.rename.request` over the
-  daemon's websocket) sets the title, but the next title the program in the
-  pane sends replaces it (Claude Code's `✳ sa-pt2`), and the creation name
-  never changes, so `name` could not print the new name. The same message is
-  the `paseo-terminal-rename` utility: it works, but a CLI running in that
-  terminal overwrites the title with its next title update.
+- **A Paseo terminal** is not supported: it reports no agent state to the
+  CLI, and a CLI running in it overwrites a renamed title. `mux.py` refuses
+  it and tells the user to start the worker as a Paseo agent (Q102, Q112).
 - **`blocked` is live-tested in the three ADEs**: a pending permission in
   Paseo, a pending question in T3 Code, and Orca's `waiting` on a question
   each read as `blocked`, and `prompt` refuses to send into it.

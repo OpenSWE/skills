@@ -957,3 +957,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** "yes to all, except: Q2 the local daemon only", then "yes to all" on no `--host`, the local credential only, and pulling archs-mac-mini's clone for the test. Message formats from Paseo's source (`a03fc5be6`): `protocol/src/messages.ts`, `server/src/server/session-admission-auth.ts`.
 **Outcome:** applied
 **Ref:** scripts/mux.py (`pick_terminal`, `paseo_terminal_rename`), scripts/mux_selftest.py, references/VERBS.md; Q102
+
+## Q112 — super-advisor/drop-paseo-terminal
+
+**Question:** Should super-advisor keep the `paseo-terminal` mode and the `paseo-terminal-rename` subcommand?
+**Options considered:** for a session in a Paseo terminal, (a) remove detection rule 4 so it gets the generic "no session found" refusal, or (b) keep rule 4 and its reason as a one-line hint (chosen). For the subcommand: keep it, or remove it (chosen). For `~/coding-agent`: revert its pointer so the shell script comes back (chosen), or delete the folder.
+**Chosen:** The mode is dropped: the skill has six modes, and `references/VERBS.md` loses the `paseo-terminal` column, the subcommand's row and the full gate text; *Gates* keeps one line. Detection rule 4 and its reason stay, so a Paseo terminal still reads "not supported here: a Paseo terminal reports no agent state to the CLI; start the worker as a Paseo agent". `pick_terminal()`, `paseo_terminal_rename()`, the subcommand and the `websocket()` hello change are removed: `scripts/mux.py` and `scripts/mux_selftest.py` are back to their state before 2.10.0. `~/coding-agent` reverts `da95407`, so its shell script `paseo-terminal-rename` (with `--host ssh://`) is the tool again. This supersedes Q111.
+**Decided-by:** user
+**Justification:** "drop support for the paseo-terminal mode and remove the paseo-terminal-rename subcommand"; "yes to all" on Q2–Q5; "Q1 yes" on keeping the hint. Proof: both self-tests print `ok`, and `mux whoami` in a scratch Paseo terminal printed the refusal and exited 1.
+**Outcome:** applied
+**Ref:** scripts/mux.py, scripts/mux_selftest.py, references/VERBS.md, SKILL.md, README.md; Q102, Q111
