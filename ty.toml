@@ -1,0 +1,6 @@
+# The self-tests swap module functions for fakes (mux.run = fake), which ty reports as invalid-assignment.
+[[overrides]]
+include = ["**/*_selftest.py"]
+
+[overrides.rules]
+invalid-assignment = "ignore"

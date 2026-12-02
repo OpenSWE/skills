@@ -273,7 +273,10 @@ assert X.rename("cccccccc-3", "v") == "ok" and calls[-1] == "orca terminal renam
 replies[:] = [agents(adv, ("cccccccc-3", "terminal", "done", 1, "Fix the login bug"))]
 os.environ["ORCA_AGENT_SESSION_ID"], sid0 = "cccccccc-3", os.environ.get("ORCA_AGENT_SESSION_ID")
 assert X.own_name() == "Fix the login bug" and mux.bad_name("Fix the login bug")
-os.environ["ORCA_AGENT_SESSION_ID"] = sid0
+if sid0 is None:
+    del os.environ["ORCA_AGENT_SESSION_ID"]
+else:
+    os.environ["ORCA_AGENT_SESSION_ID"] = sid0
 
 # An Orca terminal is known by $ORCA_TERMINAL_HANDLE from the start; its agent row appears only after the first report.
 env0 = dict(os.environ)

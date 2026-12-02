@@ -1117,3 +1117,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** `uvx ty check` on the two files finds 27 diagnostics before the change and 27 after it: the change adds none, because its one monkeypatch became a `Tabbed(Fake)` subclass. The 27 are self-test monkeypatches and union-type findings in `mux.py`, outside Q126's scope ("commit … and push"). The hook's own message offers `--no-verify` for a `ty` verdict. The repository has no executable hook of its own (`.git/hooks` holds only samples), so the hook delegates nothing else. Both self-tests pass in a clean environment.
 **Outcome:** applied; the 27 diagnostics remain for a separate cleanup
 **Ref:** ~/.config/git/hooks/hook (`ty_check`); Q126
+
+## Q128 — super-advisor/ty-clean — tradeoff
+
+**Question:** How to clear the 27 `ty` diagnostics that Q127 left, so commits to `mux.py` and `mux_selftest.py` pass the global pre-commit hook?
+**Options considered:** fix each self-test monkeypatch (`setattr`, or 23 `# ty: ignore` comments) / a repo `ty.toml` that turns off `invalid-assignment` for `*_selftest.py` only (chosen); for `mux.py`, suppress / fix the types (chosen).
+**Chosen:** `mux.py`: the turn-count store is annotated `old: dict` (Paseo and Orca), and `websocket` returns `None` on a failed connect before the main `try`, so `sock` is never `None` inside it. `mux_selftest.py`: the one real defect, restoring `ORCA_AGENT_SESSION_ID` from a value that could be `None`, now deletes the variable in that case. The 22 remaining reports are deliberate fakes (`mux.run = fake`, `classmethod` swaps), which the new root `ty.toml` override ignores for `**/*_selftest.py`.
+**Decided-by:** agent
+**Justification:** User: "fix the 27 ty errors in mux.py". Swapping functions for fakes is how every self-test here works; per-line suppressions would add 22 comments, and the override keeps `invalid-assignment` on for the shipped scripts. `uvx ty check --ignore import-not-found --force-exclude` (the hook's flags) on `skills/super-advisor/scripts/*.py` passes; both self-tests pass in a clean environment and with `ORCA_AGENT_SESSION_ID` set.
+**Outcome:** applied
+**Ref:** ty.toml; super-advisor/scripts/mux.py (`PaseoAgent.get`, `Orca.get`, `websocket`), scripts/mux_selftest.py; Q127

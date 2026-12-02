@@ -503,7 +503,7 @@ class PaseoAgent:
         # since the last look, whoever was looking; the count is kept in a file both halves share.
         f = cls.STORE / a["Id"]
         try:
-            old = json.loads(f.read_text())
+            old: dict = json.loads(f.read_text())
         except (OSError, ValueError):
             old = {"sig": None, "turn": 0}
         sig = json.dumps(a.get("LastUsage") or a.get("UpdatedAt"), sort_keys=True)
@@ -630,9 +630,11 @@ def websocket(port, path, headers, hello, request, done):
                 m = json.loads(buf) if op == 1 else {}
                 return m if isinstance(m, list) else [m]   # T3 batches messages in an array
 
-    sock = None
     try:
         sock = socket.create_connection(("127.0.0.1", port), timeout=15)
+    except OSError:
+        return None
+    try:
         extra = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
         sock.sendall(f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                      f"Sec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n"
@@ -657,8 +659,7 @@ def websocket(port, path, headers, hello, request, done):
     except (OSError, ValueError, EOFError):
         return None
     finally:
-        if sock:
-            sock.close()
+        sock.close()
 
 
 class T3Thread:
@@ -898,7 +899,7 @@ class Orca:
         # Orca counts no turns. A settled agent whose updatedAt changed has ended a turn since the last look.
         f = cls.STORE / i
         try:
-            old = json.loads(f.read_text())
+            old: dict = json.loads(f.read_text())
         except (OSError, ValueError):
             old = {"sig": None, "turn": 0}
         sig = str(r.get("updatedAt"))
