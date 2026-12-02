@@ -439,8 +439,33 @@ mux.own_cline_session = lambda: "s1"                                            
 calls.clear(); Fake.sent.clear()
 assert mux.rename(Fake, "r")["session"] == "set with cline history update" and not Fake.sent
 assert calls == ["cline history update --session-id s1 --title r"], calls
+# an unnamed worker takes its tab's label through rename, which refuses a bad or taken name (Q126)
+class Tabbed(Fake):
+    label = ""
+
+    @classmethod
+    def tab_label(cls):
+        return cls.label
+
+
+for label, names, want in [("build", {"p1": ""}, "build"), ("Build Server", {"p1": ""}, ""),
+                           ("v", {"p1": "", "p3": "v"}, ""), ("", {"p1": ""}, "")]:
+    Tabbed.names, Tabbed.label = dict(names), label
+    assert mux.adopt_label(Tabbed) == want and Tabbed.names["p1"] == want, (label, Tabbed.names)
+assert mux.adopt_label(Fake) == ""                                                    # no tabs in this mode
 mux.own_harness, mux.own_cline_session = oh, ocs
 os.environ.clear(); os.environ.update(env1)
+# the label counts only when the user set it and the caller is alone in the tab or window
+tab = lambda label, number: (0, json.dumps({"result": {"tab": {"label": label, "number": number}}}))
+alist = lambda *tabs: (0, json.dumps({"result": {"agents": [{"tab_id": t} for t in tabs]}}))
+for label, number, tabs, want in [("build", 343, ["w1:t3", "w1:t4"], "build"),
+                                  ("3", 3, ["w1:t3"], ""),                            # a new tab's label is its number
+                                  ("build", 343, ["w1:t3", "w1:t3"], "")]:            # two agents in the tab
+    replies[:] = [ok({"tab_id": "w1:t3"}), tab(label, number), alist(*tabs)]
+    assert mux.Herdr.tab_label() == want, (label, tabs)
+for out, want in [("build\t0\t1\n", "build"), ("zsh\t1\t1\n", ""), ("build\t0\t2\n", "")]:   # set by hand; automatic; two panes
+    replies[:] = [(0, out)]
+    assert mux.Tmux.tab_label() == want, out
 # a Cline session is found only by its own process (local backend), never by the shared hub's
 hub = (57632, "/x/.cline --cline-hub-daemon --cwd /tmp")
 rows = [{"sessionId": "a", "pid": 57632}, {"sessionId": "b", "pid": 57632}, {"sessionId": "c", "pid": 5270}]

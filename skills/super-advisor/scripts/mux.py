@@ -5,7 +5,7 @@ SKILL.md, ADVISOR.md and watchdog.py call only this file, so each tool's
 commands are written once. VERBS.md maps every verb to every mode.
 
     mux.py whoami                                  → {"mode", "id", "name", "cmdline"}
-    mux.py name                                    (the caller's registered name; an empty line when it has none)
+    mux.py name                                    (the caller's registered name, else its tab's label taken as one; an empty line when it has neither)
     mux.py rename <new name>                       → {"name", "advisor", "session"}
     mux.py create <name> <kind> [--env K=V]... [--prompt TEXT] -- <native args>   → {"id", "state"}
     mux.py get <target>                            → {"name", "state", "turn", "provenance"}
@@ -228,6 +228,16 @@ class Herdr:
         return {"mode": "herdr", "id": pane, "name": name or derived("herdr", pane), "cmdline": mine[0] if mine else "unknown"}
 
     @classmethod
+    def tab_label(cls):
+        """The tab's label when the user set one (a new tab's label is its number) and the caller is its only agent."""
+        tab = parse(run("herdr", "agent", "get", os.environ.get("HERDR_PANE_ID", ""))[1]).get(
+            "result", {}).get("agent", {}).get("tab_id", "")
+        t = parse(run("herdr", "tab", "get", tab)[1]).get("result", {}).get("tab", {})
+        agents = parse(run("herdr", "agent", "list")[1]).get("result", {}).get("agents", [])
+        label = t.get("label") or ""
+        return label if tab and label != str(t.get("number")) and [a.get("tab_id") for a in agents].count(tab) == 1 else ""
+
+    @classmethod
     def get(cls, target):
         a = parse(run("herdr", "agent", "get", target)[1]).get("result", {}).get("agent")
         if a is None:
@@ -363,6 +373,14 @@ class Tmux:
         fg = [l.split(None, 1)[1] for l in run("ps", "-t", tty, "-o", "stat=,args=")[1].splitlines()
               if "+" in l.split(None, 1)[0] and len(l.split(None, 1)) == 2]
         return {"mode": "tmux", "id": pane, "name": name or derived("tmux", pane), "cmdline": fg[0] if fg else "unknown"}
+
+    @classmethod
+    def tab_label(cls):
+        """The window's name when the user set it (renaming a window turns automatic-rename off) and the
+        caller's pane is the window's only pane: tmux keeps no agent list."""
+        f = run("tmux", "display-message", "-p", "-t", os.environ.get("TMUX_PANE", ""),
+                "#{window_name}\t#{automatic-rename}\t#{window_panes}")[1].rstrip("\n").split("\t")
+        return f[0] if len(f) == 3 and f[1] == "0" and f[2] == "1" else ""
 
     @classmethod
     def wait(cls, target, until=(), timeout=None):
@@ -1070,6 +1088,13 @@ def rename(b, new):
     return out
 
 
+def adopt_label(b):
+    """An unnamed worker's name from its tab (Herdr) or window (tmux) label, taken through rename, which
+    refuses a label that breaks the name rule or names another live agent; "" when there is none to take."""
+    label = b.tab_label() if hasattr(b, "tab_label") else ""
+    return label if label and "error" not in rename(b, label) else ""
+
+
 def type_rename(b, cmd, new, dialog):
     """Type the CLI's rename. A dialog (OpenCode) opens holding the old name: Ctrl-U clears it, then the name goes in."""
     if not dialog:
@@ -1144,7 +1169,7 @@ def main(argv):
     if a.verb == "whoami":
         out = b.whoami()
     elif a.verb == "name":
-        out = b.own_name()
+        out = b.own_name() or adopt_label(b)
     elif a.verb == "rename":
         out = rename(b, a.new)
     elif a.verb == "create":

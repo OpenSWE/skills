@@ -63,7 +63,7 @@ permissions.
 its agent reports to tmux. So tmux must have `pane_program_state` (newer than
 3.8), and both halves of the pair must report: Claude Code, Codex or pi. The
 chooser offers only those three, by the *tmux* section of `references/HARNESS-CLIS.md`.
-tmux has no agent registry, so `whoami` names you `tmux-<pane>`.
+tmux has no agent registry, so an unnamed pane is `tmux-<pane>` to `whoami`.
 
 **In an ADE the advisor is in agent mode**, whatever your own mode: a Paseo
 agent, an Orca chat or a T3 thread, with no pane, no screen and no keys.
@@ -114,7 +114,11 @@ the effort rung and the arguments.
 model and effort from it by the flags in your CLI's `references/HARNESS-CLIS.md` row.
 Unreadable or `unknown`: you are the top row of your family.
 
-**Your own name.** Run `mux name`. When it prints nothing, or a name that
+**Your own name.** Run `mux name`. In `herdr` and `tmux` mode, when you have
+no name yet, it gives you your tab's (Herdr) or window's (tmux) label. It does
+that only when the user set the label, the label fits the name rule, and the
+tab holds exactly one live agent (Herdr) or the window exactly one pane (tmux,
+so a second shell pane counts). When it prints nothing, or a name that
 breaks the rule under *Create or reuse the advisor* (a lowercase letter, then
 at most 23 lowercase letters, digits, `_` or `-`), the dialog below gets a
 last question to name you.
@@ -180,8 +184,8 @@ the tell and the reset time it names.
 
 ## Create or reuse the advisor
 
-**Name.** `whoami` gives your `id` and your registered `name`; a pane or tab
-label is not an agent name. The advisor is `<worker-name>-advisor`: the watchdog planted
+**Name.** `whoami` gives your `id` and your registered `name`. A pane or tab
+label is not an agent name until `mux name` takes it as yours. The advisor is `<worker-name>-advisor`: the watchdog planted
 below keeps its loop alive only under a name with that suffix. Names match
 `[a-z][a-z0-9_-]{0,31}`: shorten the base to at most 24 characters, and check
 for collisions. Unnamed, you are asked for a name in the chooser; with no
