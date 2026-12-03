@@ -121,7 +121,8 @@ tab holds exactly one live agent (Herdr) or the window exactly one pane (tmux,
 so a second shell pane counts). When it prints nothing, or a name that
 breaks the rule under *Create or reuse the advisor* (a lowercase letter, then
 at most 23 lowercase letters, digits, `_` or `-`), the dialog below gets a
-last question to name you.
+last question to name you. When `mux name` printed `label … not taken: <reason>`
+on stderr, start that question with the label and the reason.
 
 **Ask the user**, in one `AskUserQuestion` dialog with two questions, plus
 the name question when it applies:

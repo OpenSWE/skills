@@ -454,7 +454,10 @@ class Tabbed(Fake):
 for label, names, want in [("build", {"p1": ""}, "build"), ("Build Server", {"p1": ""}, ""),
                            ("v", {"p1": "", "p3": "v"}, ""), ("", {"p1": ""}, "")]:
     Tabbed.names, Tabbed.label = dict(names), label
-    assert mux.adopt_label(Tabbed) == want and Tabbed.names["p1"] == want, (label, Tabbed.names)
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        assert mux.adopt_label(Tabbed) == want and Tabbed.names["p1"] == want, (label, Tabbed.names)
+    assert bool(err.getvalue()) == (label != "" and want == ""), err.getvalue()   # a refused label says why (Q129)
 assert mux.adopt_label(Fake) == ""                                                    # no tabs in this mode
 mux.own_harness, mux.own_cline_session = oh, ocs
 os.environ.clear(); os.environ.update(env1)

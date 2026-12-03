@@ -1127,3 +1127,13 @@ An investigation in the same session corrected a belief formed that night: a `pr
 **Justification:** User: "fix the 27 ty errors in mux.py". Swapping functions for fakes is how every self-test here works; per-line suppressions would add 22 comments, and the override keeps `invalid-assignment` on for the shipped scripts. `uvx ty check --ignore import-not-found --force-exclude` (the hook's flags) on `skills/super-advisor/scripts/*.py` passes; both self-tests pass in a clean environment and with `ORCA_AGENT_SESSION_ID` set.
 **Outcome:** applied
 **Ref:** ty.toml; super-advisor/scripts/mux.py (`PaseoAgent.get`, `Orca.get`, `websocket`), scripts/mux_selftest.py; Q127
+
+## Q129 — super-advisor/refused-label-reason — tradeoff
+
+**Question:** When `mux name` cannot take the tab's label, the chooser asks the name question with no word of why. How does the worker learn the reason?
+**Options considered:** print the reason on stdout (breaks the "one line, empty when unnamed" contract the worker reads) / convert the label into a valid name (Q126 and `rename` never convert) / print the reason on stderr and keep stdout as it is (chosen).
+**Chosen:** `adopt_label` prints `label '<label>' not taken: <reason>` on stderr when `rename` refuses the label; stdout is unchanged. SKILL.md has the worker open the name question with that label and reason. VERBS.md's `name` row says so.
+**Decided-by:** user
+**Justification:** 2026-12-03, Herdr tab labelled `401k`: `mux name` printed an empty line, because `401k` starts with a digit and Herdr's own `agent rename` refuses it (`invalid_agent_name`). The user, shown the chooser's bare name question: "there must be some bug in the super-advisor skill, dig into it"; then, on the proposed fix: "make that small change in mux.py, plus one line in SKILL.md". No other script reads `name`'s output. Both self-tests pass in a clean environment, and `ty` passes.
+**Outcome:** applied
+**Ref:** super-advisor/scripts/mux.py (`adopt_label`), scripts/mux_selftest.py, SKILL.md (*Your own name*), references/VERBS.md (`name`); Q126

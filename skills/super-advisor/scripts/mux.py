@@ -1091,9 +1091,13 @@ def rename(b, new):
 
 def adopt_label(b):
     """An unnamed worker's name from its tab (Herdr) or window (tmux) label, taken through rename, which
-    refuses a label that breaks the name rule or names another live agent; "" when there is none to take."""
+    refuses a label that breaks the name rule or names another live agent; "" when there is none to take.
+    A refused label goes to stderr with its reason, so the chooser can say why it asks for a name."""
     label = b.tab_label() if hasattr(b, "tab_label") else ""
-    return label if label and "error" not in rename(b, label) else ""
+    out = rename(b, label) if label else {}
+    if "error" in out:
+        print(f"label {label!r} not taken: {out.get('detail', out['error'])}", file=sys.stderr)
+    return label if label and "error" not in out else ""
 
 
 def type_rename(b, cmd, new, dialog):
